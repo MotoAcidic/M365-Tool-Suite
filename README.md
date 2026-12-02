@@ -9,7 +9,7 @@ Outlook client environments.
 ## Usage
 
 ```powershell
-.\M365Suite.Gui.ps1        # WPF app -- tabs for each module, live log pane, dry-run checkbox
+.\M365Suite.Gui.ps1        # WPF app -- sidebar of tasks, each a step-by-step wizard, live log pane
 
 .\M365Suite.ps1            # console menu (useful with no desktop, e.g. remote/SSH)
 .\M365Suite.ps1 -DryRun    # console, report-only: logs what each action would do, changes nothing
@@ -18,18 +18,41 @@ Outlook client environments.
 Logs land in `.\logs\suite-YYYYMMDD.log`. PST exports land in `.\exports\` by
 default. Both directories are git-ignored.
 
-The GUI runs every action on a background STA runspace so the window stays
-responsive, and re-imports the same modules there -- it's a front end over the
+### GUI design
+
+The sidebar lists every task grouped by category (Outlook/Office/Word/Excel).
+Selecting one opens a wizard: a numbered sequence of steps with Back/Next
+navigation, each step showing a plain-language description, whatever inputs it
+needs, and a "Run this step" button. Multi-step scenarios exist for things that
+are genuinely a sequence (e.g. "Won't sync" = kill sessions -> reset the right
+client -> relaunch and verify); one-shot actions (PST export, Quick Repair,
+etc.) are just a single-step wizard, for visual consistency.
+
+This is entirely data-driven: `$script:Scenarios` near the top of
+`M365Suite.Gui.ps1` is one array of `{ Category, Title, SharedFields, Steps }`
+entries, each step a `{ Title, Description, Fields, Command, RunLabel }`
+(`Parameters` optional, for a fixed value like `-FullReset`). Adding a new fix
+to the GUI means adding an entry there -- the sidebar and wizard shell render
+from it automatically, nothing else to touch. `SharedFields` are declared once
+per scenario and stay filled in across all of that scenario's steps (e.g. the
+email address used by both the "list credentials" and "clear credential" steps
+in Sign-in hangs or loops).
+
+Every action still runs on a background STA runspace so the window stays
+responsive, re-importing the same modules there -- this is a front end over the
 exact same `Export-OutlookPST`/`Repair-OutlookOst`/etc. functions the console
-menu calls, not a separate implementation. Confirmation prompts become message
+menu calls, not a separate implementation. `Invoke-GuiAction` invokes by
+**command name + parameter hashtable**, not a passed scriptblock -- a
+scriptblock built in one runspace doesn't reliably resolve functions imported
+into a different one when invoked there. Confirmation prompts become message
 boxes and `Write-Log` output streams into the on-screen log pane instead of (or
 alongside) the console/log file, via `Register-SuiteLogSink`/
 `Register-SuiteConfirmHandler` in `modules/Common`.
 
 ## Layout
 
-- `M365Suite.Gui.ps1` -- WPF front end; wires the same module functions to buttons
-  instead of a text menu.
+- `M365Suite.Gui.ps1` -- WPF front end; data-driven step wizard over the same
+  module functions the console menu calls (see "GUI design" above).
 - `modules/Common` -- logging, confirm-before-destructive gate, backup-before-modify,
   Outlook client detection (classic vs new), and the log/confirm sink hooks the GUI
   registers into. Everything else depends on this.

@@ -2,9 +2,10 @@
 <#
 .SYNOPSIS
 WPF front end for the M365 Tool Suite. Same modules/logic as M365Suite.ps1 (the
-console menu) -- this just runs each action on a background runspace so the
-window stays responsive, and routes logging/confirmation through the window
-instead of the console.
+console menu) -- a sidebar of troubleshooting tasks, each walked through as a
+numbered sequence of steps (Back/Next), with a shared activity log and dry-run
+toggle. Runs each action on a background STA runspace so the window stays
+responsive.
 
 .EXAMPLE
 .\M365Suite.Gui.ps1
@@ -18,160 +19,257 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 
 $ModulesRoot = Join-Path $PSScriptRoot 'modules'
 
+# ============================================================================
+# Scenario data -- single source of truth for both the sidebar and the step
+# wizard. Add a new fix by adding an entry here; nothing else needs to change.
+#
+# Field types: Text | FilePicker | FolderPicker | Combo
+# A step with Command = $null is purely informational (no Run button).
+# Step.Parameters holds fixed parameter values (e.g. -FullReset); field values
+# are merged on top of those when the step runs.
+# ============================================================================
+$script:Scenarios = @(
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Export mailbox to PST'
+        SharedFields = @()
+        Steps = @(
+            @{
+                Title = 'Choose mailbox and destination'
+                Description = 'Exports a mailbox to a new dated PST via classic Outlook COM automation. Requires classic (Win32) Outlook.'
+                Fields = @(
+                    @{ Name = 'MailboxName'; Label = "Mailbox/store name (blank = profile's default mailbox)"; Type = 'Text' }
+                    @{ Name = 'OutputDirectory'; Label = 'Output directory (blank = .\exports)'; Type = 'FolderPicker' }
+                )
+                Command = 'Export-OutlookPST'
+                RunLabel = 'Export mailbox to PST'
+            }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Extract emails from a PST'
+        SharedFields = @()
+        Steps = @(
+            @{
+                Title = 'Choose the PST and export format'
+                Description = 'Pulls individual emails back out of an existing PST to .msg and/or .eml, mirroring its folder structure. Read-only against the source PST.'
+                Fields = @(
+                    @{ Name = 'PstPath'; Label = 'PST file to extract from'; Type = 'FilePicker'; Filter = 'Outlook Data Files (*.pst)|*.pst|All files (*.*)|*.*' }
+                    @{ Name = 'OutputDirectory'; Label = 'Output directory (blank = .\exports\emails)'; Type = 'FolderPicker' }
+                    @{ Name = 'Format'; Label = 'Format'; Type = 'Combo'; Items = @('Msg', 'Eml', 'Both'); Default = 'Msg' }
+                )
+                Command = 'Export-PstEmails'
+                RunLabel = 'Extract emails'
+            }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = "Won't sync / new mail missing"
+        SharedFields = @()
+        Steps = @(
+            @{ Title = 'Close all Outlook sessions'; Description = 'Closes every running Outlook process (classic and new) before resetting anything.'; Fields = @(); Command = 'Stop-AllOutlookSessions'; RunLabel = 'Kill all sessions' }
+            @{ Title = 'Reset the right client'; Description = 'Detects which Outlook client(s) are installed and resets the right one: classic OST rebuild, new Outlook cache reset, or both.'; Fields = @(); Command = 'Repair-OutlookSync'; RunLabel = 'Fix sync issues' }
+            @{ Title = 'Relaunch and verify'; Description = 'Relaunches new Outlook (classic: reopen it yourself). Check whether mail is syncing now -- this can take a while to catch up on large mailboxes.'; Fields = @(); Command = 'Start-NewOutlook'; RunLabel = 'Launch new Outlook' }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Sign-in hangs or loops'
+        SharedFields = @(
+            @{ Name = 'EmailAddress'; Label = 'Email address of the affected account'; Type = 'Text' }
+        )
+        Steps = @(
+            @{ Title = 'List cached credentials'; Description = "Lists Windows Credential Manager entries related to this account's cached sign-in token."; Fields = @(); Command = 'Show-OutlookOAuthCredentials'; RunLabel = 'List credentials' }
+            @{ Title = 'Clear the cached credential'; Description = 'Removes the cached token, forcing a clean sign-in prompt next time.'; Fields = @(); Command = 'Clear-OutlookOAuthCredential'; RunLabel = 'Clear credential' }
+            @{ Title = 'Try signing in again'; Description = "Relaunch Outlook and sign in again. If it still hangs, revoke the app's access from the provider's own security settings (e.g. Google Account > Security > Third-party access) to force a fully fresh consent, then retry."; Fields = @(); Command = $null }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Kill all Outlook sessions'
+        SharedFields = @()
+        Steps = @(
+            @{ Title = 'Stop every Outlook process'; Description = 'Kills classic (OUTLOOK.EXE) and new Outlook processes, whichever are running. No cache reset -- just unsticks a hung session.'; Fields = @(); Command = 'Stop-AllOutlookSessions'; RunLabel = 'Kill all sessions' }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Safe mode + add-ins (classic)'
+        SharedFields = @()
+        Steps = @(
+            @{ Title = 'Launch in safe mode'; Description = 'Launches classic Outlook with add-ins disabled, and lists registered COM add-ins so you can see what might be causing a crash-on-launch.'; Fields = @(); Command = 'Invoke-OutlookSafeMode'; RunLabel = 'Launch safe mode' }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Rebuild OST (classic)'
+        SharedFields = @()
+        Steps = @(
+            @{
+                Title = 'Rebuild the OST'
+                Description = 'Closes Outlook, renames (never deletes) the OST so it rebuilds fresh from the server. Can take a while on large mailboxes.'
+                Fields = @( @{ Name = 'OstPath'; Label = 'OST path (blank = auto-detect under %LOCALAPPDATA%\Microsoft\Outlook)'; Type = 'FilePicker'; Filter = 'Outlook Offline Data Files (*.ost)|*.ost|All files (*.*)|*.*' } )
+                Command = 'Repair-OutlookOst'
+                RunLabel = 'Rebuild OST'
+            }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Clear new Outlook cache'
+        SharedFields = @()
+        Steps = @(
+            @{ Title = 'Clear the mail cache'; Description = "Closes new Outlook and resets only its mail cache (LocalCache) -- keeps your account signed in. Fixes most stale/won't-sync issues."; Fields = @(); Command = 'Clear-NewOutlookCache'; RunLabel = 'Clear cache' }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Full reset new Outlook'
+        SharedFields = @()
+        Steps = @(
+            @{ Title = 'Full reset'; Description = "Also clears LocalState (account/sign-in configuration) -- you'll need to re-add the account afterward, and it may sit on a blank screen until you do. Use this only when a plain cache clear didn't help."; Fields = @(); Command = 'Clear-NewOutlookCache'; RunLabel = 'Full reset'; Parameters = @{ FullReset = $true } }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Undo last new Outlook cache clear/reset'
+        SharedFields = @()
+        Steps = @(
+            @{ Title = 'Restore the backup'; Description = 'Finds the most recent ".old-<timestamp>" backup for LocalCache/LocalState, discards whatever new Outlook rebuilt in its place, and restores the backup.'; Fields = @(); Command = 'Restore-NewOutlookCache'; RunLabel = 'Undo last cache clear/reset' }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Repair PST file (classic)'
+        SharedFields = @()
+        Steps = @(
+            @{
+                Title = 'Run the Inbox Repair Tool'
+                Description = 'Runs scanpst.exe against a COPY of the PST -- never the original.'
+                Fields = @( @{ Name = 'PstPath'; Label = 'PST file to repair'; Type = 'FilePicker'; Filter = 'Outlook Data Files (*.pst)|*.pst|All files (*.*)|*.*' } )
+                Command = 'Repair-PstFile'
+                RunLabel = 'Repair PST'
+            }
+        )
+    }
+    [ordered]@{
+        Category = 'Outlook'
+        Title = 'Reset navigation pane (classic)'
+        SharedFields = @()
+        Steps = @(
+            @{ Title = 'Reset the nav pane'; Description = 'Launches classic Outlook with /resetnavpane to fix a corrupt navigation pane.'; Fields = @(); Command = 'Reset-OutlookNavPane'; RunLabel = 'Reset navigation pane' }
+        )
+    }
+    [ordered]@{
+        Category = 'Office'
+        Title = 'Quick Repair'
+        SharedFields = @()
+        Steps = @( @{ Title = 'Run Quick Repair'; Description = 'Fast, local repair via Click-to-Run. Closes all Office apps.'; Fields = @(); Command = 'Invoke-OfficeRepair'; RunLabel = 'Run Quick Repair' } )
+    }
+    [ordered]@{
+        Category = 'Office'
+        Title = 'Online Repair'
+        SharedFields = @()
+        Steps = @( @{ Title = 'Run Online Repair'; Description = 'Slower, reinstalls Office components -- needs network. Closes all Office apps.'; Fields = @(); Command = 'Invoke-OfficeRepair'; RunLabel = 'Run Online Repair'; Parameters = @{ Online = $true } } )
+    }
+    [ordered]@{
+        Category = 'Office'
+        Title = 'Support and Recovery Assistant'
+        SharedFields = @()
+        Steps = @( @{ Title = 'Open SaRA'; Description = "Opens the Microsoft Support and Recovery Assistant download page as a guided fallback for problems this suite doesn't automate."; Fields = @(); Command = 'Open-SaraSupportTool'; RunLabel = 'Open SaRA' } )
+    }
+    [ordered]@{
+        Category = 'Word'
+        Title = 'Word fixes'
+        SharedFields = @()
+        Steps = @( @{ Title = 'Not yet built'; Description = 'No Word-specific fixes yet -- use Office > Quick/Online Repair in the meantime.'; Fields = @(); Command = 'Show-WordModuleStatus'; RunLabel = 'Check status' } )
+    }
+    [ordered]@{
+        Category = 'Excel'
+        Title = 'Excel fixes'
+        SharedFields = @()
+        Steps = @( @{ Title = 'Not yet built'; Description = 'No Excel-specific fixes yet -- use Office > Quick/Online Repair in the meantime.'; Fields = @(); Command = 'Show-ExcelModuleStatus'; RunLabel = 'Check status' } )
+    }
+)
+
+# ============================================================================
+# Window shell
+# ============================================================================
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="M365 Tool Suite" Height="680" Width="920" MinHeight="520" MinWidth="760"
-        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13">
+        Title="M365 Tool Suite" Height="760" Width="1150" MinHeight="600" MinWidth="950"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Background="#FFF8FAFC">
     <Window.Resources>
         <Style TargetType="Button">
-            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Padding" Value="10,6"/>
             <Setter Property="Margin" Value="0,4,0,4"/>
-            <Setter Property="HorizontalAlignment" Value="Left"/>
-            <Setter Property="MinWidth" Value="150"/>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="4,3,4,3"/>
-            <Setter Property="Margin" Value="0,2,0,8"/>
+            <Setter Property="Padding" Value="6,5"/>
         </Style>
-        <Style TargetType="Label">
-            <Setter Property="Padding" Value="0,4,0,0"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="6,5"/>
         </Style>
-        <Style TargetType="TextBlock" x:Key="Hint">
-            <Setter Property="Foreground" Value="Gray"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
+        <Style TargetType="TreeViewItem">
+            <Setter Property="Foreground" Value="#FFCBD5E1"/>
+            <Setter Property="Padding" Value="4,6"/>
         </Style>
     </Window.Resources>
-    <DockPanel LastChildFill="True" Margin="10">
-        <Border DockPanel.Dock="Top" Padding="8" Margin="0,0,0,8" Background="#FFF3F3F3" BorderBrush="#FFDDDDDD" BorderThickness="1">
+    <DockPanel LastChildFill="True">
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#FFE2E8F0" BorderThickness="0,0,0,1" Padding="16,10">
             <DockPanel>
-                <CheckBox x:Name="chkDryRun" Content="Dry-run (report only, no changes)" VerticalAlignment="Center" DockPanel.Dock="Left"/>
-                <TextBlock x:Name="lblStatus" Text="Idle" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="Gray"/>
+                <TextBlock Text="M365 Tool Suite" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock x:Name="lblStatus" Text="Idle" VerticalAlignment="Center" Foreground="#FF64748B" Margin="0,0,16,0"/>
+                    <CheckBox x:Name="chkDryRun" Content="Dry-run (report only)" VerticalAlignment="Center"/>
+                </StackPanel>
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" BorderBrush="#FFCCCCCC" BorderThickness="1" Margin="0,8,0,0">
-            <DockPanel Height="220">
-                <TextBlock DockPanel.Dock="Top" Text="Activity log" FontWeight="SemiBold" Margin="6,4,0,2"/>
+        <Border DockPanel.Dock="Bottom" Background="#FF0F172A" Height="200">
+            <DockPanel Margin="12,10,12,10">
+                <TextBlock DockPanel.Dock="Top" Text="Activity log" FontWeight="SemiBold" Foreground="#FFCBD5E1" Margin="2,0,0,6"/>
                 <TextBox x:Name="txtLog" IsReadOnly="True" FontFamily="Consolas" FontSize="11"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                         TextWrapping="NoWrap" Background="#FF101010" Foreground="#FFE0E0E0" Padding="6"/>
+                         TextWrapping="NoWrap" Background="#FF0F172A" Foreground="#FFE2E8F0" BorderThickness="0" Padding="4"/>
             </DockPanel>
         </Border>
 
-        <TabControl x:Name="tabMain">
-            <TabItem Header="PST Export">
-                <StackPanel Margin="12">
-                    <TextBlock Style="{StaticResource Hint}" Text="Exports a mailbox to a new dated PST via classic Outlook COM automation. Requires classic (Win32) Outlook."/>
-                    <Label Content="Mailbox / store name (blank = profile's default mailbox)"/>
-                    <TextBox x:Name="txtPstMailbox"/>
-                    <Label Content="Output directory (blank = .\exports)"/>
-                    <DockPanel>
-                        <Button x:Name="btnBrowsePstOutDir" Content="Browse..." DockPanel.Dock="Right" Width="90" MinWidth="90"/>
-                        <TextBox x:Name="txtPstOutDir"/>
-                    </DockPanel>
-                    <Button x:Name="btnExportPst" Content="Export mailbox to PST"/>
-                </StackPanel>
-            </TabItem>
+        <Border DockPanel.Dock="Left" Width="270" Background="#FF1E293B">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="TROUBLESHOOTING" Foreground="#FF64748B" FontSize="11" FontWeight="Bold" Margin="16,16,16,8"/>
+                <TreeView x:Name="treeScenarios" Background="Transparent" BorderThickness="0" Margin="8,0,8,8"/>
+            </DockPanel>
+        </Border>
 
-            <TabItem Header="Extract Emails">
-                <StackPanel Margin="12">
-                    <TextBlock Style="{StaticResource Hint}" Text="Pulls individual emails back out of an existing PST to .msg and/or .eml, mirroring its folder structure. Read-only against the source PST."/>
-                    <Label Content="PST file to extract from"/>
-                    <DockPanel>
-                        <Button x:Name="btnBrowsePstFile" Content="Browse..." DockPanel.Dock="Right" Width="90" MinWidth="90"/>
-                        <TextBox x:Name="txtExtractPstPath"/>
-                    </DockPanel>
-                    <Label Content="Output directory (blank = .\exports\emails)"/>
-                    <DockPanel>
-                        <Button x:Name="btnBrowseExtractOutDir" Content="Browse..." DockPanel.Dock="Right" Width="90" MinWidth="90"/>
-                        <TextBox x:Name="txtExtractOutDir"/>
-                    </DockPanel>
-                    <Label Content="Format"/>
-                    <ComboBox x:Name="cmbExtractFormat" Width="150" HorizontalAlignment="Left" Margin="0,2,0,8" SelectedIndex="0">
-                        <ComboBoxItem Content="Msg"/>
-                        <ComboBoxItem Content="Eml"/>
-                        <ComboBoxItem Content="Both"/>
-                    </ComboBox>
-                    <Button x:Name="btnExtractEmails" Content="Extract emails"/>
-                </StackPanel>
-            </TabItem>
+        <Border x:Name="mainArea" Background="#FFF8FAFC" Padding="24">
+            <Border Background="White" BorderBrush="#FFE2E8F0" BorderThickness="1" CornerRadius="8" Padding="28">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                        <TextBlock x:Name="lblScenarioTitle" Text="Select a task from the left" FontSize="20" FontWeight="Bold"/>
+                        <StackPanel x:Name="stepPillsHost" Orientation="Horizontal" Margin="0,10,0,0"/>
+                        <TextBlock x:Name="lblStepProgress" Foreground="#FF64748B" Margin="0,8,0,0"/>
+                    </StackPanel>
 
-            <TabItem Header="Outlook Fixes">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="12">
-                    <TextBlock Style="{StaticResource Hint}" Text="Safe mode, OST rebuild, PST repair, nav pane reset, and sync fixes aware of both classic and new Outlook. Each backs up/renames before touching anything, and destructive steps ask for confirmation."/>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                        <Button x:Name="btnBack" Content="Back" Width="90" Margin="0,0,8,0"/>
+                        <Button x:Name="btnNext" Content="Next" Width="90" Background="#FF3B82F6" Foreground="White" BorderThickness="0"/>
+                    </StackPanel>
 
-                    <Label Content="Won't sync / new mail not showing up"/>
-                    <TextBlock Style="{StaticResource Hint}" Text="Detects which Outlook client(s) are installed and resets the right one -- classic OST rebuild, new Outlook cache reset, or both."/>
-                    <Button x:Name="btnFixSync" Content="Fix sync issues"/>
-
-                    <Label Content="Stuck or hung Outlook"/>
-                    <Button x:Name="btnKillAllSessions" Content="Kill all Outlook sessions (classic + new)"/>
-
-                    <Label Content="Safe mode (classic only)"/>
-                    <Button x:Name="btnSafeMode" Content="Launch Outlook /safe + list add-ins"/>
-
-                    <Label Content="Rebuild OST (classic only -- close Outlook, rename OST so it resyncs)"/>
-                    <DockPanel>
-                        <Button x:Name="btnBrowseOst" Content="Browse..." DockPanel.Dock="Right" Width="90" MinWidth="90"/>
-                        <TextBox x:Name="txtOstPath" ToolTip="Blank = auto-detect under %LOCALAPPDATA%\Microsoft\Outlook"/>
-                    </DockPanel>
-                    <Button x:Name="btnRebuildOst" Content="Rebuild OST"/>
-
-                    <Label Content="Clear cache (new Outlook only -- mail cache only, keeps your account signed in)"/>
-                    <Button x:Name="btnClearNewOutlookCache" Content="Clear new Outlook cache"/>
-
-                    <Label Content="Full reset (new Outlook only -- also clears account/sign-in state; you'll re-add the account after)"/>
-                    <Button x:Name="btnFullResetNewOutlook" Content="Full reset new Outlook"/>
-
-                    <Label Content="Undo (new Outlook only -- restores the most recent cache clear/reset)"/>
-                    <Button x:Name="btnRestoreNewOutlookCache" Content="Undo last cache clear/reset"/>
-
-                    <Label Content="Repair PST (classic only -- scanpst.exe runs against a copy, never the original)"/>
-                    <DockPanel>
-                        <Button x:Name="btnBrowseRepairPst" Content="Browse..." DockPanel.Dock="Right" Width="90" MinWidth="90"/>
-                        <TextBox x:Name="txtRepairPstPath"/>
-                    </DockPanel>
-                    <Button x:Name="btnRepairPst" Content="Repair PST"/>
-
-                    <Label Content="Navigation pane (classic only)"/>
-                    <Button x:Name="btnResetNavPane" Content="Reset navigation pane"/>
-
-                    <Label Content="Sign-in hangs or loops (e.g. Gmail freezing after Google 'Allow')"/>
-                    <TextBlock Style="{StaticResource Hint}" Text="Clears the cached sign-in token in Windows Credential Manager for one account, forcing a clean sign-in attempt next time."/>
-                    <DockPanel>
-                        <Button x:Name="btnListCredentials" Content="List cached credentials" DockPanel.Dock="Right" Width="150" MinWidth="150"/>
-                        <TextBox x:Name="txtCredentialEmail" ToolTip="Email address of the account to clear"/>
-                    </DockPanel>
-                    <Button x:Name="btnClearCredential" Content="Clear cached credential"/>
-                </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <TabItem Header="Office Repair">
-                <StackPanel Margin="12">
-                    <TextBlock Style="{StaticResource Hint}" Text="Applies to Outlook, Word, and Excel alike -- these are Click-to-Run/Office-level repairs, not app-specific."/>
-                    <Button x:Name="btnQuickRepair" Content="Quick Repair (fast, local)"/>
-                    <Button x:Name="btnOnlineRepair" Content="Online Repair (slower, reinstalls)"/>
-                    <Button x:Name="btnSara" Content="Open Support and Recovery Assistant"/>
-                </StackPanel>
-            </TabItem>
-
-            <TabItem Header="Word">
-                <StackPanel Margin="12">
-                    <TextBlock Style="{StaticResource Hint}" Text="No Word-specific fixes yet -- use the Office Repair tab for Quick/Online Repair in the meantime."/>
-                </StackPanel>
-            </TabItem>
-
-            <TabItem Header="Excel">
-                <StackPanel Margin="12">
-                    <TextBlock Style="{StaticResource Hint}" Text="No Excel-specific fixes yet -- use the Office Repair tab for Quick/Online Repair in the meantime."/>
-                </StackPanel>
-            </TabItem>
-        </TabControl>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <TextBlock x:Name="txtStepDescription" TextWrapping="Wrap" Foreground="#FF334155" Margin="0,0,0,16"/>
+                            <StackPanel x:Name="sharedFieldsHost" Margin="0,0,0,4"/>
+                            <StackPanel x:Name="stepFieldsHost" Margin="0,0,0,8"/>
+                            <Button x:Name="btnRunStep" Content="Run this step" HorizontalAlignment="Left" Padding="18,10" FontSize="14" Background="#FF10B981" Foreground="White" BorderThickness="0"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Border>
     </DockPanel>
 </Window>
 '@
@@ -180,24 +278,22 @@ $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 
 foreach ($name in @(
-    'chkDryRun', 'lblStatus', 'txtLog', 'tabMain',
-    'txtPstMailbox', 'txtPstOutDir', 'btnBrowsePstOutDir', 'btnExportPst',
-    'txtExtractPstPath', 'btnBrowsePstFile', 'txtExtractOutDir', 'btnBrowseExtractOutDir', 'cmbExtractFormat', 'btnExtractEmails',
-    'btnFixSync', 'btnKillAllSessions',
-    'btnSafeMode', 'txtOstPath', 'btnBrowseOst', 'btnRebuildOst', 'btnClearNewOutlookCache',
-    'btnFullResetNewOutlook', 'btnRestoreNewOutlookCache',
-    'txtRepairPstPath', 'btnBrowseRepairPst', 'btnRepairPst', 'btnResetNavPane',
-    'txtCredentialEmail', 'btnListCredentials', 'btnClearCredential',
-    'btnQuickRepair', 'btnOnlineRepair', 'btnSara'
+    'chkDryRun', 'lblStatus', 'txtLog', 'mainArea', 'treeScenarios',
+    'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
+    'btnBack', 'btnNext', 'txtStepDescription', 'sharedFieldsHost', 'stepFieldsHost', 'btnRunStep'
 )) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
 
 $script:BusyBox = @($false)  # single-element array so GetNewClosure'd handlers can still write the real flag back
+$script:FieldControls = @{}
+$script:CurrentScenario = $null
+$script:CurrentStepIndex = 0
 
-# --- Log sink / confirm handler: these close over $window and $txtLog, and get
-# registered inside EVERY background runspace an action runs in (Write-Log /
-# Confirm-DestructiveAction call them the same way whether console or GUI).
+# ============================================================================
+# Log sink / confirm handler -- identical mechanism to before: close over
+# $window and registered inside every background runspace an action runs in.
+# ============================================================================
 $script:LogSinkClosure = {
     param($Line, $Level, $Message)
     $window.Dispatcher.Invoke([action] {
@@ -240,7 +336,7 @@ function Invoke-GuiAction {
     }
 
     $script:BusyBox[0] = $true
-    $tabMain.IsEnabled = $false
+    $mainArea.IsEnabled = $false
     $chkDryRun.IsEnabled = $false
     $lblStatus.Text = $BusyText
 
@@ -276,8 +372,8 @@ function Invoke-GuiAction {
     # .GetNewClosure() detaches this scriptblock from the normal script-scope chain
     # (it's invoked later via the WPF event system, not a nested call) -- so every
     # value it needs must already be a true LOCAL variable right here, not read
-    # through $script:/$tabMain-style inheritance, or it resolves to $null when it fires.
-    $localTabMain = $tabMain
+    # through $script:/$mainArea-style inheritance, or it resolves to $null when it fires.
+    $localMainArea = $mainArea
     $localChkDryRun = $chkDryRun
     $localLblStatus = $lblStatus
     $localLogSink = $script:LogSinkClosure
@@ -299,7 +395,7 @@ function Invoke-GuiAction {
             $ps.Dispose()
             $rs.Close()
             $rs.Dispose()
-            $localTabMain.IsEnabled = $true
+            $localMainArea.IsEnabled = $true
             $localChkDryRun.IsEnabled = $true
             $localLblStatus.Text = 'Idle'
             $localBusyBox[0] = $false
@@ -328,101 +424,213 @@ function Select-SuiteFile {
     return $null
 }
 
-# --- Browse buttons ---
-$btnBrowsePstOutDir.Add_Click({ $p = Select-SuiteFolder 'Select the PST export output directory'; if ($p) { $txtPstOutDir.Text = $p } })
-$btnBrowsePstFile.Add_Click({ $p = Select-SuiteFile 'Outlook Data Files (*.pst)|*.pst|All files (*.*)|*.*'; if ($p) { $txtExtractPstPath.Text = $p } })
-$btnBrowseExtractOutDir.Add_Click({ $p = Select-SuiteFolder 'Select the email extraction output directory'; if ($p) { $txtExtractOutDir.Text = $p } })
-$btnBrowseOst.Add_Click({ $p = Select-SuiteFile 'Outlook Offline Data Files (*.ost)|*.ost|All files (*.*)|*.*'; if ($p) { $txtOstPath.Text = $p } })
-$btnBrowseRepairPst.Add_Click({ $p = Select-SuiteFile 'Outlook Data Files (*.pst)|*.pst|All files (*.*)|*.*'; if ($p) { $txtRepairPstPath.Text = $p } })
+# ============================================================================
+# Step wizard engine
+# ============================================================================
+function New-FieldPanel {
+    <#
+    Builds the label+input control for one field definition, registers the
+    value-holding control in $script:FieldControls[Name], and returns the panel
+    to add to whichever host (shared or per-step) is rendering it.
+    #>
+    param($FieldDef)
 
-# --- PST Export ---
-$btnExportPst.Add_Click({
+    $panel = New-Object System.Windows.Controls.StackPanel
+    $panel.Margin = '0,0,0,12'
+
+    $label = New-Object System.Windows.Controls.TextBlock
+    $label.Text = $FieldDef.Label
+    $label.FontWeight = 'SemiBold'
+    $label.Margin = '0,0,0,4'
+    [void]$panel.Children.Add($label)
+
+    switch ($FieldDef.Type) {
+        'Combo' {
+            $combo = New-Object System.Windows.Controls.ComboBox
+            $combo.HorizontalAlignment = 'Left'
+            $combo.MinWidth = 160
+            foreach ($item in $FieldDef.Items) {
+                $cbi = New-Object System.Windows.Controls.ComboBoxItem
+                $cbi.Content = $item
+                [void]$combo.Items.Add($cbi)
+            }
+            $selected = $null
+            if ($FieldDef.Default) {
+                foreach ($it in $combo.Items) { if ($it.Content -eq $FieldDef.Default) { $selected = $it } }
+            }
+            if ($selected) { $combo.SelectedItem = $selected } elseif ($combo.Items.Count -gt 0) { $combo.SelectedIndex = 0 }
+            [void]$panel.Children.Add($combo)
+            $script:FieldControls[$FieldDef.Name] = $combo
+        }
+        { $_ -in @('FilePicker', 'FolderPicker') } {
+            $dock = New-Object System.Windows.Controls.DockPanel
+            $textBox = New-Object System.Windows.Controls.TextBox
+            $textBox.Margin = '0,0,8,0'
+            $browseBtn = New-Object System.Windows.Controls.Button
+            $browseBtn.Content = 'Browse...'
+            $browseBtn.Width = 90
+            [System.Windows.Controls.DockPanel]::SetDock($browseBtn, [System.Windows.Controls.Dock]::Right)
+
+            $capturedField = $FieldDef
+            $capturedTextBox = $textBox
+            $browseBtn.Add_Click({
+                if ($capturedField.Type -eq 'FolderPicker') {
+                    $p = Select-SuiteFolder $capturedField.Label
+                } else {
+                    $filter = if ($capturedField.Filter) { $capturedField.Filter } else { 'All files (*.*)|*.*' }
+                    $p = Select-SuiteFile $filter
+                }
+                if ($p) { $capturedTextBox.Text = $p }
+            }.GetNewClosure())
+
+            [void]$dock.Children.Add($browseBtn)
+            [void]$dock.Children.Add($textBox)
+            [void]$panel.Children.Add($dock)
+            $script:FieldControls[$FieldDef.Name] = $textBox
+        }
+        default {
+            $textBox = New-Object System.Windows.Controls.TextBox
+            [void]$panel.Children.Add($textBox)
+            $script:FieldControls[$FieldDef.Name] = $textBox
+        }
+    }
+
+    return $panel
+}
+
+function Get-FieldValue {
+    param([string]$Name)
+    $control = $script:FieldControls[$Name]
+    if (-not $control) { return $null }
+    if ($control -is [System.Windows.Controls.ComboBox]) {
+        if ($control.SelectedItem) { return $control.SelectedItem.Content.ToString() }
+        return $null
+    }
+    return $control.Text
+}
+
+function Update-StepProgressPills {
+    $stepPillsHost.Children.Clear()
+    $count = $script:CurrentScenario.Steps.Count
+    for ($i = 0; $i -lt $count; $i++) {
+        $pill = New-Object System.Windows.Shapes.Ellipse
+        $pill.Width = 10
+        $pill.Height = 10
+        $pill.Margin = '0,0,6,0'
+        if ($i -eq $script:CurrentStepIndex) {
+            $pill.Fill = [System.Windows.Media.Brushes]::DodgerBlue
+        } elseif ($i -lt $script:CurrentStepIndex) {
+            $pill.Fill = [System.Windows.Media.Brushes]::MediumSeaGreen
+        } else {
+            $pill.Fill = [System.Windows.Media.Brushes]::LightGray
+        }
+        [void]$stepPillsHost.Children.Add($pill)
+    }
+}
+
+function Show-RenderedStep {
+    $scenario = $script:CurrentScenario
+    $step = $scenario.Steps[$script:CurrentStepIndex]
+
+    $lblScenarioTitle.Text = $scenario.Title
+    $lblStepProgress.Text = "Step $($script:CurrentStepIndex + 1) of $($scenario.Steps.Count): $($step.Title)"
+    $txtStepDescription.Text = $step.Description
+
+    $stepFieldsHost.Children.Clear()
+    foreach ($f in $step.Fields) { [void]$stepFieldsHost.Children.Add((New-FieldPanel $f)) }
+
+    if ($step.Command) {
+        $btnRunStep.Visibility = 'Visible'
+        $btnRunStep.Content = $step.RunLabel
+    } else {
+        $btnRunStep.Visibility = 'Collapsed'
+    }
+
+    $btnBack.IsEnabled = $script:CurrentStepIndex -gt 0
+    $btnNext.IsEnabled = $script:CurrentStepIndex -lt ($scenario.Steps.Count - 1)
+
+    Update-StepProgressPills
+}
+
+function Show-Scenario {
+    param($Scenario)
+
+    $script:CurrentScenario = $Scenario
+    $script:CurrentStepIndex = 0
+    $script:FieldControls = @{}
+
+    $sharedFieldsHost.Children.Clear()
+    foreach ($f in $Scenario.SharedFields) { [void]$sharedFieldsHost.Children.Add((New-FieldPanel $f)) }
+
+    Show-RenderedStep
+}
+
+$btnBack.Add_Click({
+    if ($script:CurrentStepIndex -gt 0) {
+        $script:CurrentStepIndex--
+        Show-RenderedStep
+    }
+})
+
+$btnNext.Add_Click({
+    if ($script:CurrentStepIndex -lt ($script:CurrentScenario.Steps.Count - 1)) {
+        $script:CurrentStepIndex++
+        Show-RenderedStep
+    }
+})
+
+$btnRunStep.Add_Click({
+    $scenario = $script:CurrentScenario
+    $step = $scenario.Steps[$script:CurrentStepIndex]
+    if (-not $step.Command) { return }
+
     $params = @{}
-    if ($txtPstMailbox.Text) { $params.MailboxName = $txtPstMailbox.Text }
-    if ($txtPstOutDir.Text) { $params.OutputDirectory = $txtPstOutDir.Text }
-    Invoke-GuiAction -Command 'Export-OutlookPST' -Parameters $params -BusyText 'Exporting mailbox to PST...'
-})
-
-# --- Extract Emails ---
-$btnExtractEmails.Add_Click({
-    if (-not $txtExtractPstPath.Text) {
-        [System.Windows.MessageBox]::Show('Enter or browse to a PST file first.', 'PST required', 'OK', 'Warning') | Out-Null
-        return
+    if ($step.Parameters) { foreach ($k in $step.Parameters.Keys) { $params[$k] = $step.Parameters[$k] } }
+    foreach ($f in $scenario.SharedFields) {
+        $v = Get-FieldValue $f.Name
+        if ($v) { $params[$f.Name] = $v }
     }
-    $params = @{
-        PstPath = $txtExtractPstPath.Text
-        Format = $cmbExtractFormat.SelectedItem.Content.ToString()
+    foreach ($f in $step.Fields) {
+        $v = Get-FieldValue $f.Name
+        if ($v) { $params[$f.Name] = $v }
     }
-    if ($txtExtractOutDir.Text) { $params.OutputDirectory = $txtExtractOutDir.Text }
-    Invoke-GuiAction -Command 'Export-PstEmails' -Parameters $params -BusyText 'Extracting emails from PST...'
+
+    Invoke-GuiAction -Command $step.Command -Parameters $params -BusyText "Running: $($step.RunLabel)..."
 })
 
-# --- Outlook Fixes ---
-$btnFixSync.Add_Click({
-    Invoke-GuiAction -Command 'Repair-OutlookSync' -BusyText 'Fixing sync issues...'
-})
+# ============================================================================
+# Sidebar population
+# ============================================================================
+$categoryOrder = @('Outlook', 'Office', 'Word', 'Excel')
+foreach ($categoryName in $categoryOrder) {
+    $scenariosInCategory = $script:Scenarios | Where-Object { $_.Category -eq $categoryName }
+    if (-not $scenariosInCategory) { continue }
 
-$btnKillAllSessions.Add_Click({
-    Invoke-GuiAction -Command 'Stop-AllOutlookSessions' -BusyText 'Stopping all Outlook sessions...'
-})
+    $catItem = New-Object System.Windows.Controls.TreeViewItem
+    $catItem.Header = $categoryName
+    $catItem.IsExpanded = $true
+    $catItem.Foreground = [System.Windows.Media.Brushes]::White
+    $catItem.FontWeight = 'Bold'
 
-$btnSafeMode.Add_Click({
-    Invoke-GuiAction -Command 'Invoke-OutlookSafeMode' -BusyText 'Launching safe mode...'
-})
-
-$btnRebuildOst.Add_Click({
-    $params = @{}
-    if ($txtOstPath.Text) { $params.OstPath = $txtOstPath.Text }
-    Invoke-GuiAction -Command 'Repair-OutlookOst' -Parameters $params -BusyText 'Rebuilding OST...'
-})
-
-$btnClearNewOutlookCache.Add_Click({
-    Invoke-GuiAction -Command 'Clear-NewOutlookCache' -BusyText 'Clearing new Outlook cache...'
-})
-
-$btnFullResetNewOutlook.Add_Click({
-    Invoke-GuiAction -Command 'Clear-NewOutlookCache' -Parameters @{ FullReset = $true } -BusyText 'Fully resetting new Outlook...'
-})
-
-$btnRestoreNewOutlookCache.Add_Click({
-    Invoke-GuiAction -Command 'Restore-NewOutlookCache' -BusyText 'Restoring new Outlook cache backup...'
-})
-
-$btnRepairPst.Add_Click({
-    if (-not $txtRepairPstPath.Text) {
-        [System.Windows.MessageBox]::Show('Enter or browse to a PST file first.', 'PST required', 'OK', 'Warning') | Out-Null
-        return
+    foreach ($scenario in $scenariosInCategory) {
+        $leaf = New-Object System.Windows.Controls.TreeViewItem
+        $leaf.Header = $scenario.Title
+        $leaf.Tag = $scenario
+        [void]$catItem.Items.Add($leaf)
     }
-    Invoke-GuiAction -Command 'Repair-PstFile' -Parameters @{ PstPath = $txtRepairPstPath.Text } -BusyText 'Running scanpst on a copy...'
-})
 
-$btnResetNavPane.Add_Click({
-    Invoke-GuiAction -Command 'Reset-OutlookNavPane' -BusyText 'Resetting navigation pane...'
-})
+    [void]$treeScenarios.Items.Add($catItem)
+}
 
-$btnListCredentials.Add_Click({
-    $params = @{}
-    if ($txtCredentialEmail.Text) { $params.EmailAddress = $txtCredentialEmail.Text }
-    Invoke-GuiAction -Command 'Show-OutlookOAuthCredentials' -Parameters $params -BusyText 'Listing cached credentials...'
-})
-
-$btnClearCredential.Add_Click({
-    if (-not $txtCredentialEmail.Text) {
-        [System.Windows.MessageBox]::Show('Enter the email address of the account to clear first.', 'Email required', 'OK', 'Warning') | Out-Null
-        return
+$treeScenarios.Add_SelectedItemChanged({
+    $selected = $treeScenarios.SelectedItem
+    if ($selected -and $selected.Tag) {
+        Show-Scenario $selected.Tag
     }
-    Invoke-GuiAction -Command 'Clear-OutlookOAuthCredential' -Parameters @{ EmailAddress = $txtCredentialEmail.Text } -BusyText 'Clearing cached credential...'
 })
 
-# --- Office Repair ---
-$btnQuickRepair.Add_Click({
-    Invoke-GuiAction -Command 'Invoke-OfficeRepair' -BusyText 'Running Quick Repair...'
-})
-$btnOnlineRepair.Add_Click({
-    Invoke-GuiAction -Command 'Invoke-OfficeRepair' -Parameters @{ Online = $true } -BusyText 'Running Online Repair...'
-})
-$btnSara.Add_Click({
-    Invoke-GuiAction -Command 'Open-SaraSupportTool' -BusyText 'Opening SaRA...'
-})
+if ($treeScenarios.Items.Count -gt 0 -and $treeScenarios.Items[0].Items.Count -gt 0) {
+    $treeScenarios.Items[0].Items[0].IsSelected = $true
+}
 
 [void]$window.ShowDialog()
