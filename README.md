@@ -35,8 +35,13 @@ alongside) the console/log file, via `Register-SuiteLogSink`/
   registers into. Everything else depends on this.
 - `modules/Outlook` -- PST export (classic Outlook COM automation), extracting
   individual emails back out of an existing PST (`.msg`/`.eml`, mirrors folder
-  structure), and the MVP fixes: safe mode + add-in listing, OST rename/rebuild,
-  scanpst-on-a-copy, nav pane reset.
+  structure), the MVP fixes (safe mode + add-in listing, OST rename/rebuild,
+  scanpst-on-a-copy, nav pane reset), and the classic/new-aware sync fixes
+  (`Repair-OutlookSync`, `Stop-AllOutlookSessions`) -- classic-specific pieces only.
+- `modules/NewOutlook` -- new Outlook for Windows (Microsoft.OutlookForWindows,
+  the packaged/MSIX app) has no COM automation, no OST/PST, no `/safe` switch --
+  its fixes are process-kill + app-data cache reset instead: `Stop-NewOutlookProcesses`,
+  `Clear-NewOutlookCache`, `Start-NewOutlook`.
 - `modules/Office` -- cross-app fixes that aren't Outlook/Word/Excel-specific:
   Quick/Online Repair via Click-to-Run, SaRA guided fallback.
 - `modules/Word`, `modules/Excel` -- stubs; no app-specific fixes yet.
@@ -67,11 +72,37 @@ PST's folder structure under `.\exports\emails\`.
 - A PST already attached to the live profile is left attached; one this suite
   attaches itself gets detached again afterward.
 
+## Fixing sync issues (won't sync / new mail not showing up)
+
+`Repair-OutlookSync` (console: Outlook troubleshooting > option 1; GUI: "Fix sync
+issues") is the one-button version of the classic tech playbook -- detects which
+Outlook client(s) are actually installed and resets the right one:
+
+- **Classic**: closes Outlook, renames its OST so it rebuilds from the server
+  (`Repair-OutlookOst`).
+- **New Outlook**: closes it, renames aside its `LocalCache`/`LocalState`
+  app-data folders under `%LOCALAPPDATA%\Packages\<package family name>\` so it
+  does a full resync on next launch (`Clear-NewOutlookCache`).
+- Both run if both clients are installed. Each still asks its own confirmation
+  before touching anything -- `Repair-OutlookSync` is a thin orchestrator over
+  the two, not a separate implementation.
+
+`Stop-AllOutlookSessions` (console: option 2; GUI: "Kill all Outlook sessions")
+is the standalone version -- just kills whatever's running (classic + new),
+no cache reset, useful for a plain hung/stuck session.
+
+New Outlook's processes are found by matching running processes against the
+package's own install location rather than a hardcoded executable name, so this
+keeps working if Microsoft renames the executable in a future update.
+
 ## Known gaps / next steps
 
 - PST export only works against classic (Win32) Outlook. New Outlook for Windows
-  has no COM/PST access -- that path needs server-side export (Purview eDiscovery/
-  compliance export for Exchange Online) instead. Not yet built.
+  has no COM/PST access at all -- not for export, not for the sync fixes above
+  beyond a cache reset. A server-side export path (Purview eDiscovery/compliance
+  export, or Graph API for `.eml`-fidelity pulls) is planned but not yet built --
+  needs an Azure AD app registration (Graph) or eDiscovery Manager role (Purview),
+  both tenant-side setup the suite can't do for you.
 - `Export-OutlookPST` currently copies top-level folders under the mailbox root
   (Inbox, Sent Items, etc. and their subfolders) in one pass; no size-based
   split-by-year yet for mailboxes near the 50 GB PST ceiling.

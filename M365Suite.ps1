@@ -20,6 +20,7 @@ $ErrorActionPreference = 'Stop'
 
 Import-Module (Join-Path $PSScriptRoot 'modules\Common\Common.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'modules\Outlook\Outlook.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'modules\NewOutlook\NewOutlook.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'modules\Office\Office.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'modules\Word\Word.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'modules\Excel\Excel.psm1') -Force
@@ -45,24 +46,30 @@ function Show-OutlookMenu {
     while ($true) {
         Write-Host ""
         Write-Host "--- Outlook troubleshooting ---" -ForegroundColor Cyan
-        Write-Host " 1) Safe mode + list COM add-ins"
-        Write-Host " 2) Rebuild OST (close Outlook, rename OST)"
-        Write-Host " 3) Repair PST file (scanpst on a copy)"
-        Write-Host " 4) Reset navigation pane"
+        Write-Host " 1) Fix sync issues (won't sync / new mail not showing -- classic+new aware)"
+        Write-Host " 2) Kill all Outlook sessions (classic + new)"
+        Write-Host " 3) Safe mode + list COM add-ins (classic only)"
+        Write-Host " 4) Rebuild OST (close Outlook, rename OST) (classic only)"
+        Write-Host " 5) Clear new Outlook cache (new Outlook only)"
+        Write-Host " 6) Repair PST file (scanpst on a copy) (classic only)"
+        Write-Host " 7) Reset navigation pane (classic only)"
         Write-Host " 0) Back"
         $choice = Read-Host "Choice"
 
         switch ($choice) {
-            '1' { Invoke-OutlookSafeMode | Out-Null }
-            '2' {
+            '1' { Repair-OutlookSync }
+            '2' { Stop-AllOutlookSessions }
+            '3' { Invoke-OutlookSafeMode | Out-Null }
+            '4' {
                 $ostPath = Read-Host "OST path (blank to auto-detect under %LOCALAPPDATA%\Microsoft\Outlook)"
                 if ($ostPath) { Repair-OutlookOst -OstPath $ostPath } else { Repair-OutlookOst }
             }
-            '3' {
+            '5' { Clear-NewOutlookCache }
+            '6' {
                 $pstPath = Read-Host "Full path to the PST file to repair"
                 if ($pstPath) { Repair-PstFile -PstPath $pstPath }
             }
-            '4' { Reset-OutlookNavPane }
+            '7' { Reset-OutlookNavPane }
             '0' { return }
             default { Write-Host "Unrecognized choice." -ForegroundColor Yellow }
         }

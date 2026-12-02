@@ -100,29 +100,41 @@ $ModulesRoot = Join-Path $PSScriptRoot 'modules'
             </TabItem>
 
             <TabItem Header="Outlook Fixes">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="12">
-                    <TextBlock Style="{StaticResource Hint}" Text="Safe mode, OST rebuild, PST repair, and nav pane reset. Each backs up/renames before touching anything, and destructive steps ask for confirmation."/>
+                    <TextBlock Style="{StaticResource Hint}" Text="Safe mode, OST rebuild, PST repair, nav pane reset, and sync fixes aware of both classic and new Outlook. Each backs up/renames before touching anything, and destructive steps ask for confirmation."/>
 
-                    <Label Content="Safe mode"/>
+                    <Label Content="Won't sync / new mail not showing up"/>
+                    <TextBlock Style="{StaticResource Hint}" Text="Detects which Outlook client(s) are installed and resets the right one -- classic OST rebuild, new Outlook cache reset, or both."/>
+                    <Button x:Name="btnFixSync" Content="Fix sync issues"/>
+
+                    <Label Content="Stuck or hung Outlook"/>
+                    <Button x:Name="btnKillAllSessions" Content="Kill all Outlook sessions (classic + new)"/>
+
+                    <Label Content="Safe mode (classic only)"/>
                     <Button x:Name="btnSafeMode" Content="Launch Outlook /safe + list add-ins"/>
 
-                    <Label Content="Rebuild OST (close Outlook, rename OST so it resyncs)"/>
+                    <Label Content="Rebuild OST (classic only -- close Outlook, rename OST so it resyncs)"/>
                     <DockPanel>
                         <Button x:Name="btnBrowseOst" Content="Browse..." DockPanel.Dock="Right" Width="90" MinWidth="90"/>
                         <TextBox x:Name="txtOstPath" ToolTip="Blank = auto-detect under %LOCALAPPDATA%\Microsoft\Outlook"/>
                     </DockPanel>
                     <Button x:Name="btnRebuildOst" Content="Rebuild OST"/>
 
-                    <Label Content="Repair PST (scanpst.exe runs against a copy, never the original)"/>
+                    <Label Content="Clear cache (new Outlook only)"/>
+                    <Button x:Name="btnClearNewOutlookCache" Content="Clear new Outlook cache"/>
+
+                    <Label Content="Repair PST (classic only -- scanpst.exe runs against a copy, never the original)"/>
                     <DockPanel>
                         <Button x:Name="btnBrowseRepairPst" Content="Browse..." DockPanel.Dock="Right" Width="90" MinWidth="90"/>
                         <TextBox x:Name="txtRepairPstPath"/>
                     </DockPanel>
                     <Button x:Name="btnRepairPst" Content="Repair PST"/>
 
-                    <Label Content="Navigation pane"/>
+                    <Label Content="Navigation pane (classic only)"/>
                     <Button x:Name="btnResetNavPane" Content="Reset navigation pane"/>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <TabItem Header="Office Repair">
@@ -157,7 +169,8 @@ foreach ($name in @(
     'chkDryRun', 'lblStatus', 'txtLog', 'tabMain',
     'txtPstMailbox', 'txtPstOutDir', 'btnBrowsePstOutDir', 'btnExportPst',
     'txtExtractPstPath', 'btnBrowsePstFile', 'txtExtractOutDir', 'btnBrowseExtractOutDir', 'cmbExtractFormat', 'btnExtractEmails',
-    'btnSafeMode', 'txtOstPath', 'btnBrowseOst', 'btnRebuildOst',
+    'btnFixSync', 'btnKillAllSessions',
+    'btnSafeMode', 'txtOstPath', 'btnBrowseOst', 'btnRebuildOst', 'btnClearNewOutlookCache',
     'txtRepairPstPath', 'btnBrowseRepairPst', 'btnRepairPst', 'btnResetNavPane',
     'btnQuickRepair', 'btnOnlineRepair', 'btnSara'
 )) {
@@ -230,6 +243,7 @@ function Invoke-GuiAction {
 
         Import-Module (Join-Path $ModulesRoot 'Common\Common.psm1') -Force
         Import-Module (Join-Path $ModulesRoot 'Outlook\Outlook.psm1') -Force
+        Import-Module (Join-Path $ModulesRoot 'NewOutlook\NewOutlook.psm1') -Force
         Import-Module (Join-Path $ModulesRoot 'Office\Office.psm1') -Force
         Import-Module (Join-Path $ModulesRoot 'Word\Word.psm1') -Force
         Import-Module (Join-Path $ModulesRoot 'Excel\Excel.psm1') -Force
@@ -328,6 +342,14 @@ $btnExtractEmails.Add_Click({
 })
 
 # --- Outlook Fixes ---
+$btnFixSync.Add_Click({
+    Invoke-GuiAction -Command 'Repair-OutlookSync' -BusyText 'Fixing sync issues...'
+})
+
+$btnKillAllSessions.Add_Click({
+    Invoke-GuiAction -Command 'Stop-AllOutlookSessions' -BusyText 'Stopping all Outlook sessions...'
+})
+
 $btnSafeMode.Add_Click({
     Invoke-GuiAction -Command 'Invoke-OutlookSafeMode' -BusyText 'Launching safe mode...'
 })
@@ -336,6 +358,10 @@ $btnRebuildOst.Add_Click({
     $params = @{}
     if ($txtOstPath.Text) { $params.OstPath = $txtOstPath.Text }
     Invoke-GuiAction -Command 'Repair-OutlookOst' -Parameters $params -BusyText 'Rebuilding OST...'
+})
+
+$btnClearNewOutlookCache.Add_Click({
+    Invoke-GuiAction -Command 'Clear-NewOutlookCache' -BusyText 'Clearing new Outlook cache...'
 })
 
 $btnRepairPst.Add_Click({

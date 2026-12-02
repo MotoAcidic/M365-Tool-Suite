@@ -622,4 +622,55 @@ function Export-PstEmails {
     }
 }
 
-Export-ModuleMember -Function Export-OutlookPST, Export-PstEmails, Invoke-OutlookSafeMode, Repair-OutlookOst, Repair-PstFile, Reset-OutlookNavPane, Test-PstCreationPolicy
+function Stop-AllOutlookSessions {
+    <#
+    Kills every running Outlook process -- classic (OUTLOOK.EXE) and new
+    (Microsoft.OutlookForWindows) -- regardless of which one(s) are installed.
+    Standalone fix for hung/stuck Outlook sessions; also the first step of
+    Repair-OutlookSync.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $classicProcs = Get-Process -Name OUTLOOK -ErrorAction SilentlyContinue
+    if ($classicProcs) {
+        Write-Log -Message "Stopping $($classicProcs.Count) classic Outlook process(es)..." -Level ACTION
+        $classicProcs | Stop-Process -Force
+    } else {
+        Write-Log -Message "No classic Outlook process was running." -Level INFO
+    }
+
+    # Exported by the NewOutlook module -- both modules are always imported together.
+    Stop-NewOutlookProcesses
+}
+
+function Repair-OutlookSync {
+    <#
+    .SYNOPSIS
+    One button for "Outlook won't sync / new mail isn't showing up": resets
+    whichever Outlook client(s) are actually installed -- classic OST rebuild,
+    new Outlook cache reset -- so the next launch does a full resync. Thin
+    orchestrator over Repair-OutlookOst / Clear-NewOutlookCache; each still
+    asks its own confirmation before touching anything.
+    #>
+    [CmdletBinding()]
+    param()
+
+    $clientType = Get-OutlookClientType
+    if (-not $clientType.Classic -and -not $clientType.New) {
+        Write-Log -Message "No Outlook client (classic or new) detected on this machine." -Level ERROR
+        return
+    }
+
+    if ($clientType.Classic) {
+        Write-Log -Message "Classic Outlook detected -- rebuilding its OST." -Level INFO
+        Repair-OutlookOst
+    }
+
+    if ($clientType.New) {
+        Write-Log -Message "New Outlook detected -- clearing its cache." -Level INFO
+        Clear-NewOutlookCache
+    }
+}
+
+Export-ModuleMember -Function Export-OutlookPST, Export-PstEmails, Invoke-OutlookSafeMode, Repair-OutlookOst, Repair-PstFile, Reset-OutlookNavPane, Test-PstCreationPolicy, Stop-AllOutlookSessions, Repair-OutlookSync
