@@ -55,6 +55,8 @@ function Show-OutlookMenu {
         Write-Host " 7) Undo last new Outlook cache clear/reset (new Outlook only)"
         Write-Host " 8) Repair PST file (scanpst on a copy) (classic only)"
         Write-Host " 9) Reset navigation pane (classic only)"
+        Write-Host "10) List cached sign-in credentials (Windows Credential Manager)"
+        Write-Host "11) Clear a cached sign-in credential (fixes sign-in hangs/loops)"
         Write-Host " 0) Back"
         $choice = Read-Host "Choice"
 
@@ -74,6 +76,11 @@ function Show-OutlookMenu {
                 if ($pstPath) { Repair-PstFile -PstPath $pstPath }
             }
             '9' { Reset-OutlookNavPane }
+            '10' { Show-OutlookOAuthCredentials }
+            '11' {
+                $email = Read-Host "Email address of the account whose cached credential should be cleared"
+                if ($email) { Clear-OutlookOAuthCredential -EmailAddress $email }
+            }
             '0' { return }
             default { Write-Host "Unrecognized choice." -ForegroundColor Yellow }
         }

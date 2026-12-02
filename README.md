@@ -104,6 +104,34 @@ before it runs. Either way, nothing is deleted outright: folders are renamed to
 "Undo last cache clear/reset") puts the most recent backup back if the result
 looks worse than the problem.
 
+## Sign-in hangs or loops (e.g. Gmail freezing after Google "Allow")
+
+A widely-reported issue: an account's sign-in window completes on the
+provider's side but Outlook never picks up the result and just spins. The fix
+is clearing the stale cached token in Windows Credential Manager so the next
+attempt starts clean.
+
+- `Get-OutlookOAuthCredentials [-EmailAddress <addr>]` -- lists cached
+  sign-in-related Credential Manager entries. Filtered by email address when
+  given (the reliable way to find the right one); otherwise a broad
+  Outlook/OAuth/`Olk`/gmail/google match so you can eyeball everything if an
+  exact match doesn't turn up anything.
+- `Clear-OutlookOAuthCredential -EmailAddress <addr>` -- removes matching
+  entries (confirmed per-entry), forcing a clean sign-in prompt.
+- `Show-OutlookOAuthCredentials` -- `Write-Log` wrapper around the list, so
+  console/GUI output goes through the same log pane/file as everything else.
+- Console: Outlook troubleshooting > options 10/11. GUI: Outlook Fixes tab.
+
+Classic Outlook's cached tokens use a `MicrosoftOffice16_Data:OAUTH2:<email>`
+target name; new Outlook's use an `Olk/...` prefix (confirmed by inspecting a
+real `cmdkey /list` on a dev machine with new Outlook installed). Neither
+naming convention is guaranteed stable across updates, which is why matching
+is by email address first rather than a hardcoded prefix. If nothing is found,
+the stale state may not be in Credential Manager at all -- try
+`Clear-NewOutlookCache -FullReset` instead, or revoke the app's access from
+the account provider's own security settings (e.g. Google Account > Security
+> Third-party access) to force a fully fresh consent.
+
 New Outlook's processes are found by matching running processes against the
 package's own install location rather than a hardcoded executable name, so this
 keeps working if Microsoft renames the executable in a future update.

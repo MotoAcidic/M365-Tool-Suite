@@ -673,4 +673,92 @@ function Repair-OutlookSync {
     }
 }
 
-Export-ModuleMember -Function Export-OutlookPST, Export-PstEmails, Invoke-OutlookSafeMode, Repair-OutlookOst, Repair-PstFile, Reset-OutlookNavPane, Test-PstCreationPolicy, Stop-AllOutlookSessions, Repair-OutlookSync
+function Get-OutlookOAuthCredentials {
+    <#
+    .SYNOPSIS
+    Lists Windows Credential Manager entries related to Outlook mail sign-ins
+    -- classic Outlook's cached tokens use a "MicrosoftOffice16_Data:OAUTH2:<email>"
+    target name; new Outlook's use an "Olk/..." prefix. A stale one here is a
+    common cause of sign-in hangs/loops (the well-documented "new Outlook
+    freezes after Google Allow" issue with Gmail is the most-reported case).
+    This is Windows-level, not something either client manages itself.
+
+    .PARAMETER EmailAddress
+    Filter to entries whose target name contains this address -- the most
+    reliable way to find the right one(s) regardless of exact naming
+    convention. Without it, returns every Outlook/OAuth-looking entry so you
+    can eyeball the full list if an exact email match doesn't turn up anything.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$EmailAddress
+    )
+
+    $output = cmdkey /list 2>$null
+    $targets = $output | Select-String -Pattern 'Target:\s*(.+)' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
+
+    if ($EmailAddress) {
+        return $targets | Where-Object { $_ -like "*$EmailAddress*" }
+    }
+
+    return $targets | Where-Object { $_ -match 'OAUTH2' -or $_ -match 'Outlook' -or $_ -match '\bOlk\b' -or $_ -match 'gmail' -or $_ -match 'google' }
+}
+
+function Clear-OutlookOAuthCredential {
+    <#
+    .SYNOPSIS
+    Removes cached OAuth credential(s) for one mail account from Windows
+    Credential Manager, forcing a clean sign-in prompt next time. Fixes the
+    "sign-in hangs/spins after completing the provider's login" class of issue.
+
+    .DESCRIPTION
+    Matches by email address, not by a fixed naming convention -- classic and
+    new Outlook cache tokens under different target-name prefixes, and the
+    exact scheme isn't guaranteed stable across Office/Outlook updates. If
+    this finds nothing, the stale token may not be in Credential Manager at
+    all (new Outlook keeps most of its own state in LocalState instead) --
+    try Clear-NewOutlookCache -FullReset, or open Credential Manager directly
+    and look for anything Gmail/Google-related by eye.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$EmailAddress
+    )
+
+    $matchingCredentials = Get-OutlookOAuthCredentials -EmailAddress $EmailAddress
+
+    if (-not $matchingCredentials) {
+        Write-Log -Message "No cached credential found for '$EmailAddress' under Outlook/OAuth-looking target names. Run Get-OutlookOAuthCredentials (no filter) to review everything cached, or try Clear-NewOutlookCache -FullReset instead." -Level WARN
+        return
+    }
+
+    foreach ($target in $matchingCredentials) {
+        if (-not (Confirm-DestructiveAction -Description "Remove cached credential '$target' -- you'll need to sign in again")) {
+            continue
+        }
+        cmdkey /delete:"$target" | Out-Null
+        Write-Log -Message "Removed cached credential '$target'." -Level ACTION
+    }
+}
+
+function Show-OutlookOAuthCredentials {
+    <#
+    Write-Log wrapper around Get-OutlookOAuthCredentials so console/GUI callers
+    see the list through the same log pane/file everything else uses, instead
+    of having to capture and print a return value themselves.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$EmailAddress
+    )
+
+    $results = Get-OutlookOAuthCredentials -EmailAddress $EmailAddress
+    if ($results) {
+        Write-Log -Message "Cached sign-in credentials found:" -Level INFO
+        foreach ($r in $results) { Write-Log -Message "  $r" -Level INFO }
+    } else {
+        Write-Log -Message "No matching cached sign-in credentials found." -Level INFO
+    }
+}
+
+Export-ModuleMember -Function Export-OutlookPST, Export-PstEmails, Invoke-OutlookSafeMode, Repair-OutlookOst, Repair-PstFile, Reset-OutlookNavPane, Test-PstCreationPolicy, Stop-AllOutlookSessions, Repair-OutlookSync, Get-OutlookOAuthCredentials, Clear-OutlookOAuthCredential, Show-OutlookOAuthCredentials

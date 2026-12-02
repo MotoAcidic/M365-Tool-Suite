@@ -139,6 +139,14 @@ $ModulesRoot = Join-Path $PSScriptRoot 'modules'
 
                     <Label Content="Navigation pane (classic only)"/>
                     <Button x:Name="btnResetNavPane" Content="Reset navigation pane"/>
+
+                    <Label Content="Sign-in hangs or loops (e.g. Gmail freezing after Google 'Allow')"/>
+                    <TextBlock Style="{StaticResource Hint}" Text="Clears the cached sign-in token in Windows Credential Manager for one account, forcing a clean sign-in attempt next time."/>
+                    <DockPanel>
+                        <Button x:Name="btnListCredentials" Content="List cached credentials" DockPanel.Dock="Right" Width="150" MinWidth="150"/>
+                        <TextBox x:Name="txtCredentialEmail" ToolTip="Email address of the account to clear"/>
+                    </DockPanel>
+                    <Button x:Name="btnClearCredential" Content="Clear cached credential"/>
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -179,6 +187,7 @@ foreach ($name in @(
     'btnSafeMode', 'txtOstPath', 'btnBrowseOst', 'btnRebuildOst', 'btnClearNewOutlookCache',
     'btnFullResetNewOutlook', 'btnRestoreNewOutlookCache',
     'txtRepairPstPath', 'btnBrowseRepairPst', 'btnRepairPst', 'btnResetNavPane',
+    'txtCredentialEmail', 'btnListCredentials', 'btnClearCredential',
     'btnQuickRepair', 'btnOnlineRepair', 'btnSara'
 )) {
     Set-Variable -Name $name -Value $window.FindName($name)
@@ -389,6 +398,20 @@ $btnRepairPst.Add_Click({
 
 $btnResetNavPane.Add_Click({
     Invoke-GuiAction -Command 'Reset-OutlookNavPane' -BusyText 'Resetting navigation pane...'
+})
+
+$btnListCredentials.Add_Click({
+    $params = @{}
+    if ($txtCredentialEmail.Text) { $params.EmailAddress = $txtCredentialEmail.Text }
+    Invoke-GuiAction -Command 'Show-OutlookOAuthCredentials' -Parameters $params -BusyText 'Listing cached credentials...'
+})
+
+$btnClearCredential.Add_Click({
+    if (-not $txtCredentialEmail.Text) {
+        [System.Windows.MessageBox]::Show('Enter the email address of the account to clear first.', 'Email required', 'OK', 'Warning') | Out-Null
+        return
+    }
+    Invoke-GuiAction -Command 'Clear-OutlookOAuthCredential' -Parameters @{ EmailAddress = $txtCredentialEmail.Text } -BusyText 'Clearing cached credential...'
 })
 
 # --- Office Repair ---
