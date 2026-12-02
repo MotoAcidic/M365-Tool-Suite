@@ -1,5 +1,26 @@
+# Suite-generated output -- logs, exports, and any mailbox data pulled out of
+# them. This is the actual point of this file: none of it should ever be
+# committed, since it can contain real mailbox contents or PII.
 logs/
 exports/
 *.pst
 *.ost
+
+# Backup/rename patterns the suite's safety rules produce (Backup-FileBeforeModify's
+# "<name>.<timestamp>.bak" copies, and the OST/new-Outlook-cache "<name>.old-<timestamp>"
+# renames). These normally land outside the repo (under %LOCALAPPDATA%), but ignore
+# them here too in case a path ever points inside the project folder by mistake.
 *.bak
+*.old-*
+
+# Credential/config storage (planned for the Graph API work -- DPAPI-encrypted
+# client secret, still shouldn't be in source control even encrypted).
+config/
+*credential*.xml
+*.pfx
+*.key
+*.secret
+
+# OS/editor cruft
+Thumbs.db
+.DS_Store
