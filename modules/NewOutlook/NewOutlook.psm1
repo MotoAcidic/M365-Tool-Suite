@@ -39,12 +39,89 @@ function Stop-NewOutlookProcesses {
     }
 }
 
+function Get-NewOutlookDataRoot {
+    $pkg = Get-NewOutlookPackage
+    if (-not $pkg) { return $null }
+    return Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)"
+}
+
+function Rename-NewOutlookDataFolder {
+    param([string]$Path)
+    $renamed = "$Path.old-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+    try {
+        Rename-Item -Path $Path -NewName (Split-Path $renamed -Leaf) -Force
+        Write-Log -Message "Renamed '$Path' to '$renamed'." -Level ACTION
+        return $true
+    } catch {
+        Write-Log -Message "Failed to rename '$Path': $($_.Exception.Message)" -Level ERROR
+        return $false
+    }
+}
+
 function Clear-NewOutlookCache {
     <#
     .SYNOPSIS
-    Resets new Outlook by closing it and renaming aside its LocalCache/LocalState
-    app-data folders, forcing a full rebuild/resync on next launch. Never
-    deletes -- renames, same as the classic OST rebuild.
+    Resets new Outlook by closing it and renaming aside its LocalCache folder,
+    forcing a full mail resync on next launch. Never deletes -- renames, same
+    as the classic OST rebuild.
+
+    .PARAMETER FullReset
+    Also renames aside LocalState. LocalState holds more than cache -- account
+    configuration/sign-in state -- so this is closer to "remove and re-add the
+    account" than a resync, and can leave the app on a blank/broken first-run
+    screen until the account is re-added. Use LocalCache-only (the default)
+    unless you specifically need a full reset.
+    #>
+    [CmdletBinding()]
+    param(
+        [switch]$FullReset
+    )
+
+    $pkg = Get-NewOutlookPackage
+    if (-not $pkg) {
+        Write-Log -Message "New Outlook (Microsoft.OutlookForWindows) is not installed on this machine." -Level ERROR
+        return
+    }
+
+    $packageDataRoot = Get-NewOutlookDataRoot
+    $folderNames = if ($FullReset) { @('LocalCache', 'LocalState') } else { @('LocalCache') }
+    $targets = $folderNames |
+        ForEach-Object { Join-Path $packageDataRoot $_ } |
+        Where-Object { Test-Path $_ }
+
+    if (-not $targets) {
+        Write-Log -Message "No target folder(s) found under '$packageDataRoot' -- nothing to clear." -Level WARN
+        return
+    }
+
+    $description = if ($FullReset) {
+        "Close new Outlook and fully reset it (LocalCache + LocalState under '$packageDataRoot') -- this removes sign-in/account state, so you'll need to re-add the account and it may sit on a blank screen until you do"
+    } else {
+        "Close new Outlook and clear its mail cache (LocalCache under '$packageDataRoot') to force a resync"
+    }
+    if (-not (Confirm-DestructiveAction -Description $description)) {
+        return
+    }
+
+    Stop-NewOutlookProcesses
+
+    foreach ($target in $targets) {
+        Rename-NewOutlookDataFolder -Path $target | Out-Null
+    }
+
+    if ($FullReset) {
+        Write-Log -Message "New Outlook fully reset. Launch it again -- it will start the first-run / add-account flow. Undo: run Restore-NewOutlookCache if you need to roll this back." -Level ACTION
+    } else {
+        Write-Log -Message "New Outlook mail cache cleared. Launch it again to trigger a resync -- this can take a while on large mailboxes. Undo: run Restore-NewOutlookCache if anything looks worse." -Level ACTION
+    }
+}
+
+function Restore-NewOutlookCache {
+    <#
+    .SYNOPSIS
+    Undoes Clear-NewOutlookCache: closes new Outlook, removes whatever fresh
+    LocalCache/LocalState it rebuilt, and renames the most recent ".old-<timestamp>"
+    backup back into place for each.
     #>
     [CmdletBinding()]
     param()
@@ -55,33 +132,36 @@ function Clear-NewOutlookCache {
         return
     }
 
-    $packageDataRoot = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)"
-    $targets = @('LocalCache', 'LocalState') |
-        ForEach-Object { Join-Path $packageDataRoot $_ } |
-        Where-Object { Test-Path $_ }
+    $packageDataRoot = Get-NewOutlookDataRoot
+    $restorable = foreach ($name in @('LocalCache', 'LocalState')) {
+        $backup = Get-ChildItem -Path $packageDataRoot -Directory -Filter "$name.old-*" -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending | Select-Object -First 1
+        if ($backup) { [pscustomobject]@{ Name = $name; Backup = $backup } }
+    }
 
-    if (-not $targets) {
-        Write-Log -Message "No LocalCache/LocalState folders found under '$packageDataRoot' -- nothing to clear." -Level WARN
+    if (-not $restorable) {
+        Write-Log -Message "No '.old-<timestamp>' backups found under '$packageDataRoot' -- nothing to restore." -Level WARN
         return
     }
 
-    if (-not (Confirm-DestructiveAction -Description "Close new Outlook and reset its cache ($($targets.Count) folder(s) under '$packageDataRoot') to force a full resync")) {
+    $names = ($restorable | ForEach-Object { $_.Name }) -join ', '
+    if (-not (Confirm-DestructiveAction -Description "Close new Outlook, discard its current $names, and restore from the most recent backup(s)")) {
         return
     }
 
     Stop-NewOutlookProcesses
 
-    foreach ($target in $targets) {
-        $renamed = "$target.old-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
-        try {
-            Rename-Item -Path $target -NewName (Split-Path $renamed -Leaf) -Force
-            Write-Log -Message "Renamed '$target' to '$renamed'." -Level ACTION
-        } catch {
-            Write-Log -Message "Failed to rename '$target': $($_.Exception.Message)" -Level ERROR
+    foreach ($item in $restorable) {
+        $current = Join-Path $packageDataRoot $item.Name
+        if (Test-Path $current) {
+            Remove-Item -Path $current -Recurse -Force
+            Write-Log -Message "Removed current '$current'." -Level ACTION
         }
+        Rename-Item -Path $item.Backup.FullName -NewName $item.Name
+        Write-Log -Message "Restored '$($item.Backup.FullName)' to '$current'." -Level ACTION
     }
 
-    Write-Log -Message "New Outlook cache cleared. Launch it again to trigger a full rebuild/resync -- this can take a while on large mailboxes. Undo: rename the '.old-<timestamp>' folders back if anything looks worse." -Level ACTION
+    Write-Log -Message "Restore complete. Launch new Outlook again." -Level ACTION
 }
 
 function Start-NewOutlook {
@@ -113,4 +193,4 @@ function Start-NewOutlook {
     }
 }
 
-Export-ModuleMember -Function Get-NewOutlookProcesses, Stop-NewOutlookProcesses, Clear-NewOutlookCache, Start-NewOutlook
+Export-ModuleMember -Function Get-NewOutlookProcesses, Stop-NewOutlookProcesses, Clear-NewOutlookCache, Restore-NewOutlookCache, Start-NewOutlook

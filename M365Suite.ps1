@@ -50,9 +50,11 @@ function Show-OutlookMenu {
         Write-Host " 2) Kill all Outlook sessions (classic + new)"
         Write-Host " 3) Safe mode + list COM add-ins (classic only)"
         Write-Host " 4) Rebuild OST (close Outlook, rename OST) (classic only)"
-        Write-Host " 5) Clear new Outlook cache (new Outlook only)"
-        Write-Host " 6) Repair PST file (scanpst on a copy) (classic only)"
-        Write-Host " 7) Reset navigation pane (classic only)"
+        Write-Host " 5) Clear new Outlook cache (new Outlook only -- mail cache only, keeps your account signed in)"
+        Write-Host " 6) Full reset new Outlook (new Outlook only -- also clears account/sign-in state, you'll re-add the account)"
+        Write-Host " 7) Undo last new Outlook cache clear/reset (new Outlook only)"
+        Write-Host " 8) Repair PST file (scanpst on a copy) (classic only)"
+        Write-Host " 9) Reset navigation pane (classic only)"
         Write-Host " 0) Back"
         $choice = Read-Host "Choice"
 
@@ -65,11 +67,13 @@ function Show-OutlookMenu {
                 if ($ostPath) { Repair-OutlookOst -OstPath $ostPath } else { Repair-OutlookOst }
             }
             '5' { Clear-NewOutlookCache }
-            '6' {
+            '6' { Clear-NewOutlookCache -FullReset }
+            '7' { Restore-NewOutlookCache }
+            '8' {
                 $pstPath = Read-Host "Full path to the PST file to repair"
                 if ($pstPath) { Repair-PstFile -PstPath $pstPath }
             }
-            '7' { Reset-OutlookNavPane }
+            '9' { Reset-OutlookNavPane }
             '0' { return }
             default { Write-Host "Unrecognized choice." -ForegroundColor Yellow }
         }

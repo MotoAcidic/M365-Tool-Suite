@@ -121,8 +121,14 @@ $ModulesRoot = Join-Path $PSScriptRoot 'modules'
                     </DockPanel>
                     <Button x:Name="btnRebuildOst" Content="Rebuild OST"/>
 
-                    <Label Content="Clear cache (new Outlook only)"/>
+                    <Label Content="Clear cache (new Outlook only -- mail cache only, keeps your account signed in)"/>
                     <Button x:Name="btnClearNewOutlookCache" Content="Clear new Outlook cache"/>
+
+                    <Label Content="Full reset (new Outlook only -- also clears account/sign-in state; you'll re-add the account after)"/>
+                    <Button x:Name="btnFullResetNewOutlook" Content="Full reset new Outlook"/>
+
+                    <Label Content="Undo (new Outlook only -- restores the most recent cache clear/reset)"/>
+                    <Button x:Name="btnRestoreNewOutlookCache" Content="Undo last cache clear/reset"/>
 
                     <Label Content="Repair PST (classic only -- scanpst.exe runs against a copy, never the original)"/>
                     <DockPanel>
@@ -171,6 +177,7 @@ foreach ($name in @(
     'txtExtractPstPath', 'btnBrowsePstFile', 'txtExtractOutDir', 'btnBrowseExtractOutDir', 'cmbExtractFormat', 'btnExtractEmails',
     'btnFixSync', 'btnKillAllSessions',
     'btnSafeMode', 'txtOstPath', 'btnBrowseOst', 'btnRebuildOst', 'btnClearNewOutlookCache',
+    'btnFullResetNewOutlook', 'btnRestoreNewOutlookCache',
     'txtRepairPstPath', 'btnBrowseRepairPst', 'btnRepairPst', 'btnResetNavPane',
     'btnQuickRepair', 'btnOnlineRepair', 'btnSara'
 )) {
@@ -362,6 +369,14 @@ $btnRebuildOst.Add_Click({
 
 $btnClearNewOutlookCache.Add_Click({
     Invoke-GuiAction -Command 'Clear-NewOutlookCache' -BusyText 'Clearing new Outlook cache...'
+})
+
+$btnFullResetNewOutlook.Add_Click({
+    Invoke-GuiAction -Command 'Clear-NewOutlookCache' -Parameters @{ FullReset = $true } -BusyText 'Fully resetting new Outlook...'
+})
+
+$btnRestoreNewOutlookCache.Add_Click({
+    Invoke-GuiAction -Command 'Restore-NewOutlookCache' -BusyText 'Restoring new Outlook cache backup...'
 })
 
 $btnRepairPst.Add_Click({

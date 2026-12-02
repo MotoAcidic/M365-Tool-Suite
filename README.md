@@ -41,7 +41,8 @@ alongside) the console/log file, via `Register-SuiteLogSink`/
 - `modules/NewOutlook` -- new Outlook for Windows (Microsoft.OutlookForWindows,
   the packaged/MSIX app) has no COM automation, no OST/PST, no `/safe` switch --
   its fixes are process-kill + app-data cache reset instead: `Stop-NewOutlookProcesses`,
-  `Clear-NewOutlookCache`, `Start-NewOutlook`.
+  `Clear-NewOutlookCache` (`-FullReset` for the more aggressive variant),
+  `Restore-NewOutlookCache` (undo), `Start-NewOutlook`.
 - `modules/Office` -- cross-app fixes that aren't Outlook/Word/Excel-specific:
   Quick/Online Repair via Click-to-Run, SaRA guided fallback.
 - `modules/Word`, `modules/Excel` -- stubs; no app-specific fixes yet.
@@ -80,9 +81,9 @@ Outlook client(s) are actually installed and resets the right one:
 
 - **Classic**: closes Outlook, renames its OST so it rebuilds from the server
   (`Repair-OutlookOst`).
-- **New Outlook**: closes it, renames aside its `LocalCache`/`LocalState`
-  app-data folders under `%LOCALAPPDATA%\Packages\<package family name>\` so it
-  does a full resync on next launch (`Clear-NewOutlookCache`).
+- **New Outlook**: closes it and renames aside only its `LocalCache` app-data
+  folder under `%LOCALAPPDATA%\Packages\<package family name>\`, so it resyncs
+  mail on next launch (`Clear-NewOutlookCache`).
 - Both run if both clients are installed. Each still asks its own confirmation
   before touching anything -- `Repair-OutlookSync` is a thin orchestrator over
   the two, not a separate implementation.
@@ -90,6 +91,18 @@ Outlook client(s) are actually installed and resets the right one:
 `Stop-AllOutlookSessions` (console: option 2; GUI: "Kill all Outlook sessions")
 is the standalone version -- just kills whatever's running (classic + new),
 no cache reset, useful for a plain hung/stuck session.
+
+**`LocalCache` vs `LocalState`:** `LocalCache` is genuinely just the mail sync
+cache. `LocalState` holds the account/sign-in configuration -- clearing it is
+closer to "remove and re-add the account" than a resync, and can leave new
+Outlook stuck on a blank white screen until the account is re-added. Because of
+that, `Clear-NewOutlookCache` (and `Repair-OutlookSync`) only touch `LocalCache`
+by default. Pass `-FullReset` to also clear `LocalState` when you specifically
+need the harder reset -- the confirmation prompt spells out the consequence
+before it runs. Either way, nothing is deleted outright: folders are renamed to
+`<name>.old-<timestamp>`, and `Restore-NewOutlookCache` (console: option 7; GUI:
+"Undo last cache clear/reset") puts the most recent backup back if the result
+looks worse than the problem.
 
 New Outlook's processes are found by matching running processes against the
 package's own install location rather than a hardcoded executable name, so this
