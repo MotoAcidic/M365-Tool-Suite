@@ -42,7 +42,11 @@ means adding an entry there -- the home cards, category lists, and wizard all
 render from it automatically, nothing else to touch. `SharedFields` are
 declared once per scenario and stay filled in across all of that scenario's
 steps (e.g. the email address used to filter the credential list in Sign-in
-hangs or loops).
+hangs or loops). `Description` is normally a plain string, but can be a
+scriptblock taking a `{FieldName=value}` hashtable of the scenario's current
+`SharedFields` -- lets a step's guidance react to what the tech already typed
+in (Sign-in hangs or loops uses this to tailor its message once it recognizes
+a Gmail-looking address).
 
 **A closure gotcha worth knowing if you touch this file:** a few click handlers
 (category cards, task rows, the field Browse buttons) are built inside loops
@@ -179,6 +183,17 @@ the stale state may not be in Credential Manager at all -- try
 `Clear-NewOutlookCache -FullReset` instead, or revoke the app's access from
 the account provider's own security settings (e.g. Google Account > Security
 > Third-party access) to force a fully fresh consent.
+
+**Known limitation, confirmed firsthand:** some Gmail/Google Workspace
+accounts never complete sign-in in new Outlook at all -- not after clearing
+the credential, not after a full reset, not after revoking and re-consenting
+from Google's side. Classic Outlook (if installed) worked immediately for the
+same account where new Outlook never did. This isn't something this suite can
+fix (it's new Outlook's Gmail integration itself), so the wizard's steps
+detect a Gmail-looking address in the email field and say so directly, instead
+of sending the tech through the full credential-clearing routine with no
+indication it might not help. If you hit this, add the account in classic
+Outlook instead.
 
 New Outlook's processes are found by matching running processes against the
 package's own install location rather than a hardcoded executable name, so this

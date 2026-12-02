@@ -83,12 +83,31 @@ $script:Scenarios = @(
         Steps = @(
             @{
                 Title = 'Review and clear cached credentials'
-                Description = "Lists Windows Credential Manager entries related to sign-in tokens. Select one and remove it to force a clean sign-in prompt next time -- this is the fix for the well-documented 'sign-in hangs after completing the provider's login' issue."
+                Description = {
+                    param($Shared)
+                    $text = "Lists Windows Credential Manager entries related to sign-in tokens. Select one and remove it to force a clean sign-in prompt next time -- this is the fix for the well-documented 'sign-in hangs after completing the provider's login' issue."
+                    if (Test-IsGmailAddress $Shared['EmailAddress']) {
+                        $text += " Note: some Gmail/Google Workspace accounts have been seen to never complete sign-in in new Outlook at all, even after this fix. If clearing the credential doesn't resolve it, classic Outlook (if installed) is a working fallback for that account."
+                    }
+                    return $text
+                }
                 Type = 'CredentialManager'
                 Fields = @()
                 Command = $null
             }
-            @{ Title = 'Try signing in again'; Description = "Relaunch Outlook and sign in again. If it still hangs, revoke the app's access from the provider's own security settings (e.g. Google Account > Security > Third-party access) to force a fully fresh consent, then retry."; Fields = @(); Command = $null }
+            @{
+                Title = 'Try signing in again'
+                Description = {
+                    param($Shared)
+                    $text = "Relaunch Outlook and sign in again. If it still hangs, revoke the app's access from the provider's own security settings (e.g. Google Account > Security > Third-party access) to force a fully fresh consent, then retry."
+                    if (Test-IsGmailAddress $Shared['EmailAddress']) {
+                        $text += " Still hanging after all of that? This has been seen as a persistent, account-specific limitation of new Outlook's Gmail integration -- not something clearing credentials or re-consenting fixes. Add this account in classic Outlook instead; it does not have this issue."
+                    }
+                    return $text
+                }
+                Fields = @()
+                Command = $null
+            }
         )
     }
     [ordered]@{
@@ -629,6 +648,17 @@ function Get-FieldValue {
     return $control.Text
 }
 
+function Test-IsGmailAddress {
+    <#
+    Gmail/Google Workspace accounts have been observed to hit a persistent,
+    account-specific new-Outlook sign-in limitation that clearing the cached
+    credential doesn't fix -- used to tailor the "Sign-in hangs or loops"
+    wizard's guidance once it recognizes one.
+    #>
+    param([string]$Email)
+    return [bool]($Email -and $Email -match '@(gmail|googlemail)\.com$')
+}
+
 function Update-StepProgressPills {
     <#
     Renders a proper connected stepper -- numbered circles (checkmark once
@@ -685,7 +715,20 @@ function Show-RenderedStep {
 
     $lblScenarioTitle.Text = $scenario.Title
     $lblStepProgress.Text = "Step $($script:CurrentStepIndex + 1) of $($scenario.Steps.Count): $($step.Title)"
-    $txtStepDescription.Text = $step.Description
+
+    # Description is usually a plain string, but can be a scriptblock taking a
+    # {FieldName=value} hashtable of the scenario's current SharedFields --
+    # lets a step's guidance react to what the tech already typed in (e.g.
+    # tailoring the message once it recognizes a Gmail address). This is a
+    # plain top-level scriptblock (no GetNewClosure), so normal scope rules
+    # apply -- no cross-runspace/closure gotcha here.
+    if ($step.Description -is [scriptblock]) {
+        $sharedValues = @{}
+        foreach ($f in $scenario.SharedFields) { $sharedValues[$f.Name] = Get-FieldValue $f.Name }
+        $txtStepDescription.Text = & $step.Description $sharedValues
+    } else {
+        $txtStepDescription.Text = $step.Description
+    }
 
     $stepFieldsHost.Children.Clear()
     foreach ($f in $step.Fields) { [void]$stepFieldsHost.Children.Add((New-FieldPanel $f)) }
