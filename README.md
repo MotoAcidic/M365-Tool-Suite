@@ -20,23 +20,42 @@ default. Both directories are git-ignored.
 
 ### GUI design
 
-The sidebar lists every task grouped by category (Outlook/Office/Word/Excel).
-Selecting one opens a wizard: a numbered sequence of steps with Back/Next
-navigation, each step showing a plain-language description, whatever inputs it
-needs, and a "Run this step" button. Multi-step scenarios exist for things that
-are genuinely a sequence (e.g. "Won't sync" = kill sessions -> reset the right
-client -> relaunch and verify); one-shot actions (PST export, Quick Repair,
-etc.) are just a single-step wizard, for visual consistency.
+Three screens, no persistent sidebar:
+
+1. **Home** -- a card per category (Outlook/Office/Word/Excel), each showing a
+   short blurb and fix count. Click one to drill in.
+2. **Category** -- a flat list of that category's tasks as clickable rows
+   (title + first-step description preview). A "← Home" link goes back.
+3. **Wizard** -- the task itself: a numbered sequence of steps with Back/Next
+   navigation, each step showing a plain-language description, whatever inputs
+   it needs, and a "Run this step" button. A `"← <category name>"` link at the
+   top goes back to the task list. Multi-step scenarios exist for things that are
+   genuinely a sequence (e.g. "Won't sync" = kill sessions -> reset the right
+   client -> relaunch and verify); one-shot actions (PST export, Quick Repair)
+   are just a single-step wizard, for visual consistency.
 
 This is entirely data-driven: `$script:Scenarios` near the top of
 `M365Suite.Gui.ps1` is one array of `{ Category, Title, SharedFields, Steps }`
 entries, each step a `{ Title, Description, Fields, Command, RunLabel }`
 (`Parameters` optional, for a fixed value like `-FullReset`). Adding a new fix
-to the GUI means adding an entry there -- the sidebar and wizard shell render
-from it automatically, nothing else to touch. `SharedFields` are declared once
-per scenario and stay filled in across all of that scenario's steps (e.g. the
-email address used by both the "list credentials" and "clear credential" steps
-in Sign-in hangs or loops).
+means adding an entry there -- the home cards, category lists, and wizard all
+render from it automatically, nothing else to touch. `SharedFields` are
+declared once per scenario and stay filled in across all of that scenario's
+steps (e.g. the email address used to filter the credential list in Sign-in
+hangs or loops).
+
+**A closure gotcha worth knowing if you touch this file:** a few click handlers
+(category cards, task rows, the field Browse buttons) are built inside loops
+and need `.GetNewClosure()` to capture the right per-iteration value (which
+category, which field). That closure fully detaches the scriptblock from the
+normal scope chain -- not just variables, but *function resolution too* -- so
+a bare call to a sibling function like `Show-WizardScreen` or
+`Select-SuiteFile` from inside one of these handlers fails at click time with
+"term not recognized", even though the function is right there in the same
+file. The fix is to capture the function itself as a reference before
+building the closure (`$captured = ${function:Show-WizardScreen}`) and invoke
+it via `& $captured $arg` instead of calling it by name. Every closure in this
+file follows that pattern now; keep doing so for new ones.
 
 Every action still runs on a background STA runspace so the window stays
 responsive, re-importing the same modules there -- this is a front end over the

@@ -2,10 +2,10 @@
 <#
 .SYNOPSIS
 WPF front end for the M365 Tool Suite. Same modules/logic as M365Suite.ps1 (the
-console menu) -- a sidebar of troubleshooting tasks, each walked through as a
-numbered sequence of steps (Back/Next), with a shared activity log and dry-run
-toggle. Runs each action on a background STA runspace so the window stays
-responsive.
+console menu) -- three screens: a home screen of category cards, a category's
+task list, and a task's step wizard (numbered steps, Back/Next). Shared
+activity log and dry-run toggle stay visible throughout. Runs each action on a
+background STA runspace so the window stays responsive.
 
 .EXAMPLE
 .\M365Suite.Gui.ps1
@@ -219,24 +219,50 @@ $script:Scenarios = @(
         <Style TargetType="ComboBox">
             <Setter Property="Padding" Value="6,5"/>
         </Style>
-        <Style TargetType="TreeViewItem">
-            <Setter Property="Foreground" Value="#FFCBD5E1"/>
-            <Setter Property="Padding" Value="8,9"/>
+        <Style x:Key="LinkButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#FF3B82F6"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HeaderTemplate">
+            <Setter Property="Template">
                 <Setter.Value>
-                    <DataTemplate>
-                        <TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="195"/>
-                    </DataTemplate>
+                    <ControlTemplate TargetType="Button">
+                        <TextBlock Text="{TemplateBinding Content}" TextDecorations="Underline" Foreground="{TemplateBinding Foreground}"/>
+                    </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+        <Style x:Key="CategoryCard" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#FFE2E8F0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Width" Value="260"/>
+            <Setter Property="Height" Value="150"/>
+            <Setter Property="Margin" Value="0,0,16,16"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#FF3B82F6"/>
-                    <Setter Property="Foreground" Value="White"/>
-                </Trigger>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#FF334155"/>
+                    <Setter Property="BorderBrush" Value="#FF3B82F6"/>
+                    <Setter Property="Background" Value="#FFF8FAFC"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TaskRow" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#FFE2E8F0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="16,14"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="#FF3B82F6"/>
+                    <Setter Property="Background" Value="#FFF8FAFC"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -274,19 +300,33 @@ $script:Scenarios = @(
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Left" Width="250" Background="#FF1E293B">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Text="TROUBLESHOOTING" Foreground="#FF64748B" FontSize="11" FontWeight="Bold" Margin="16,16,16,8"/>
-                <TreeView x:Name="treeScenarios" Background="Transparent" BorderThickness="0" Margin="8,0,8,8"
-                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"/>
-            </DockPanel>
-        </Border>
+        <Border x:Name="mainArea" Background="#FFF8FAFC" Padding="28">
 
-        <Border x:Name="mainArea" Background="#FFF8FAFC" Padding="24">
-            <Border Background="White" BorderBrush="#FFE2E8F0" BorderThickness="1" CornerRadius="8" Padding="28">
+            <!-- ============== HOME SCREEN ============== -->
+            <Grid>
+            <StackPanel x:Name="homeScreen" Visibility="Visible">
+                <TextBlock Text="What do you need help with?" FontSize="22" FontWeight="Bold" Margin="0,0,0,4"/>
+                <TextBlock Text="Pick a category to see its fixes." Foreground="#FF64748B" Margin="0,0,0,20"/>
+                <WrapPanel x:Name="categoryCardHost"/>
+            </StackPanel>
+
+            <!-- ============== CATEGORY SCREEN ============== -->
+            <DockPanel x:Name="categoryScreen" Visibility="Collapsed">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+                    <Button x:Name="btnBackToHome" Content="&#8592; Home" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                    <TextBlock x:Name="lblCategoryTitle" FontSize="22" FontWeight="Bold"/>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="taskRowHost"/>
+                </ScrollViewer>
+            </DockPanel>
+
+            <!-- ============== WIZARD SCREEN ============== -->
+            <Border x:Name="wizardScreen" Background="White" BorderBrush="#FFE2E8F0" BorderThickness="1" CornerRadius="8" Padding="28" Visibility="Collapsed">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-                        <TextBlock x:Name="lblScenarioTitle" Text="Select a task from the left" FontSize="20" FontWeight="Bold"/>
+                        <Button x:Name="btnBackToCategory" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                        <TextBlock x:Name="lblScenarioTitle" FontSize="20" FontWeight="Bold"/>
                         <StackPanel x:Name="stepPillsHost" Orientation="Horizontal" Margin="0,10,0,0"/>
                         <TextBlock x:Name="lblStepProgress" Foreground="#FF64748B" Margin="0,8,0,0"/>
                     </StackPanel>
@@ -320,6 +360,7 @@ $script:Scenarios = @(
                     </ScrollViewer>
                 </DockPanel>
             </Border>
+            </Grid>
         </Border>
     </DockPanel>
 </Window>
@@ -329,13 +370,23 @@ $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 
 foreach ($name in @(
-    'chkDryRun', 'lblStatus', 'txtLog', 'mainArea', 'treeScenarios',
-    'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
+    'chkDryRun', 'lblStatus', 'txtLog', 'mainArea',
+    'homeScreen', 'categoryCardHost',
+    'categoryScreen', 'btnBackToHome', 'lblCategoryTitle', 'taskRowHost',
+    'wizardScreen', 'btnBackToCategory', 'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
     'btnBack', 'btnNext', 'txtStepDescription', 'sharedFieldsHost', 'stepFieldsHost', 'btnRunStep',
     'credentialManagerHost', 'dgCredentials', 'btnRefreshCredentials', 'btnDeleteCredential'
 )) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
+
+$script:CategoryInfo = [ordered]@{
+    Outlook = 'Mailbox export, sync issues, sign-in problems, OST/PST repair, and more.'
+    Office  = 'Quick/Online Repair, Support and Recovery Assistant.'
+    Word    = 'Word-specific fixes.'
+    Excel   = 'Excel-specific fixes.'
+}
+$script:CurrentCategory = $null
 
 $script:BusyBox = @($false)  # single-element array so GetNewClosure'd handlers can still write the real flag back
 $script:FieldControls = @{}
@@ -536,12 +587,18 @@ function New-FieldPanel {
 
             $capturedField = $FieldDef
             $capturedTextBox = $textBox
+            # GetNewClosure() detaches this scriptblock's scope entirely -- not just
+            # variables but FUNCTION resolution too, so a bare Select-SuiteFolder/
+            # Select-SuiteFile call would fail when the button is actually clicked.
+            # Capture the functions themselves as scriptblock references first.
+            $capturedSelectFolder = ${function:Select-SuiteFolder}
+            $capturedSelectFile = ${function:Select-SuiteFile}
             $browseBtn.Add_Click({
                 if ($capturedField.Type -eq 'FolderPicker') {
-                    $p = Select-SuiteFolder $capturedField.Label
+                    $p = & $capturedSelectFolder $capturedField.Label
                 } else {
                     $filter = if ($capturedField.Filter) { $capturedField.Filter } else { 'All files (*.*)|*.*' }
-                    $p = Select-SuiteFile $filter
+                    $p = & $capturedSelectFile $filter
                 }
                 if ($p) { $capturedTextBox.Text = $p }
             }.GetNewClosure())
@@ -665,7 +722,62 @@ function Invoke-CredentialRefresh {
     }
 }
 
-function Show-Scenario {
+function Show-OnlyScreen {
+    <#
+    The three screens (home/category/wizard) live stacked in the same Grid
+    cell -- showing one means collapsing the other two.
+    #>
+    param([string]$Name)
+    $homeScreen.Visibility = if ($Name -eq 'Home') { 'Visible' } else { 'Collapsed' }
+    $categoryScreen.Visibility = if ($Name -eq 'Category') { 'Visible' } else { 'Collapsed' }
+    $wizardScreen.Visibility = if ($Name -eq 'Wizard') { 'Visible' } else { 'Collapsed' }
+}
+
+function Show-HomeScreen {
+    Show-OnlyScreen 'Home'
+}
+
+function Show-CategoryScreen {
+    param([string]$Category)
+
+    $script:CurrentCategory = $Category
+    $lblCategoryTitle.Text = $Category
+    $btnBackToCategory.Content = "$([char]0x2190) $Category"
+
+    $taskRowHost.Children.Clear()
+    $tasksInCategory = $script:Scenarios | Where-Object { $_.Category -eq $Category }
+    foreach ($scenario in $tasksInCategory) {
+        $row = New-Object System.Windows.Controls.Border
+        $row.Style = $window.FindResource('TaskRow')
+
+        $rowPanel = New-Object System.Windows.Controls.StackPanel
+        $titleBlock = New-Object System.Windows.Controls.TextBlock
+        $titleBlock.Text = $scenario.Title
+        $titleBlock.FontWeight = 'SemiBold'
+        $titleBlock.FontSize = 14
+        [void]$rowPanel.Children.Add($titleBlock)
+
+        $descBlock = New-Object System.Windows.Controls.TextBlock
+        $descBlock.Text = $scenario.Steps[0].Description
+        $descBlock.Foreground = [System.Windows.Media.Brushes]::Gray
+        $descBlock.FontSize = 12
+        $descBlock.TextWrapping = 'Wrap'
+        $descBlock.Margin = '0,4,0,0'
+        [void]$rowPanel.Children.Add($descBlock)
+
+        $row.Child = $rowPanel
+
+        $capturedScenario = $scenario
+        $capturedShowWizardScreen = ${function:Show-WizardScreen}
+        $row.Add_MouseLeftButtonUp({ & $capturedShowWizardScreen $capturedScenario }.GetNewClosure())
+
+        [void]$taskRowHost.Children.Add($row)
+    }
+
+    Show-OnlyScreen 'Category'
+}
+
+function Show-WizardScreen {
     param($Scenario)
 
     $script:CurrentScenario = $Scenario
@@ -676,6 +788,7 @@ function Show-Scenario {
     foreach ($f in $Scenario.SharedFields) { [void]$sharedFieldsHost.Children.Add((New-FieldPanel $f)) }
 
     Show-RenderedStep
+    Show-OnlyScreen 'Wizard'
 }
 
 $btnBack.Add_Click({
@@ -728,38 +841,54 @@ $btnDeleteCredential.Add_Click({
 })
 
 # ============================================================================
-# Sidebar population
+# Home screen: category cards
 # ============================================================================
 $categoryOrder = @('Outlook', 'Office', 'Word', 'Excel')
 foreach ($categoryName in $categoryOrder) {
-    $scenariosInCategory = $script:Scenarios | Where-Object { $_.Category -eq $categoryName }
-    if (-not $scenariosInCategory) { continue }
+    $tasksInCategory = $script:Scenarios | Where-Object { $_.Category -eq $categoryName }
+    if (-not $tasksInCategory) { continue }
 
-    $catItem = New-Object System.Windows.Controls.TreeViewItem
-    $catItem.Header = $categoryName
-    $catItem.IsExpanded = $true
-    $catItem.Foreground = [System.Windows.Media.Brushes]::White
-    $catItem.FontWeight = 'Bold'
+    $card = New-Object System.Windows.Controls.Border
+    $card.Style = $window.FindResource('CategoryCard')
 
-    foreach ($scenario in $scenariosInCategory) {
-        $leaf = New-Object System.Windows.Controls.TreeViewItem
-        $leaf.Header = $scenario.Title
-        $leaf.Tag = $scenario
-        [void]$catItem.Items.Add($leaf)
-    }
+    $cardPanel = New-Object System.Windows.Controls.StackPanel
+    $cardPanel.Margin = '20'
 
-    [void]$treeScenarios.Items.Add($catItem)
+    $nameBlock = New-Object System.Windows.Controls.TextBlock
+    $nameBlock.Text = $categoryName
+    $nameBlock.FontSize = 18
+    $nameBlock.FontWeight = 'Bold'
+    [void]$cardPanel.Children.Add($nameBlock)
+
+    $descBlock = New-Object System.Windows.Controls.TextBlock
+    $descBlock.Text = $script:CategoryInfo[$categoryName]
+    $descBlock.Foreground = [System.Windows.Media.Brushes]::Gray
+    $descBlock.TextWrapping = 'Wrap'
+    $descBlock.Margin = '0,8,0,8'
+    [void]$cardPanel.Children.Add($descBlock)
+
+    $countBlock = New-Object System.Windows.Controls.TextBlock
+    $countBlock.Text = "$($tasksInCategory.Count) fix$(if ($tasksInCategory.Count -ne 1) { 'es' })"
+    $countBlock.Foreground = [System.Windows.Media.Brushes]::DodgerBlue
+    $countBlock.FontWeight = 'SemiBold'
+    $countBlock.FontSize = 12
+    [void]$cardPanel.Children.Add($countBlock)
+
+    $card.Child = $cardPanel
+
+    $capturedCategory = $categoryName
+    $capturedShowCategoryScreen = ${function:Show-CategoryScreen}
+    $card.Add_MouseLeftButtonUp({ & $capturedShowCategoryScreen $capturedCategory }.GetNewClosure())
+
+    [void]$categoryCardHost.Children.Add($card)
 }
 
-$treeScenarios.Add_SelectedItemChanged({
-    $selected = $treeScenarios.SelectedItem
-    if ($selected -and $selected.Tag) {
-        Show-Scenario $selected.Tag
-    }
-})
+# ============================================================================
+# Breadcrumb navigation
+# ============================================================================
+$btnBackToHome.Add_Click({ Show-HomeScreen })
+$btnBackToCategory.Add_Click({ Show-CategoryScreen $script:CurrentCategory })
 
-if ($treeScenarios.Items.Count -gt 0 -and $treeScenarios.Items[0].Items.Count -gt 0) {
-    $treeScenarios.Items[0].Items[0].IsSelected = $true
-}
+Show-HomeScreen
 
 [void]$window.ShowDialog()
