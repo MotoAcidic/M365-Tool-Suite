@@ -9,17 +9,30 @@ Outlook client environments.
 ## Usage
 
 ```powershell
-.\M365Suite.ps1            # normal mode
-.\M365Suite.ps1 -DryRun    # report-only: logs what each action would do, changes nothing
+.\M365Suite.Gui.ps1        # WPF app -- tabs for each module, live log pane, dry-run checkbox
+
+.\M365Suite.ps1            # console menu (useful with no desktop, e.g. remote/SSH)
+.\M365Suite.ps1 -DryRun    # console, report-only: logs what each action would do, changes nothing
 ```
 
 Logs land in `.\logs\suite-YYYYMMDD.log`. PST exports land in `.\exports\` by
 default. Both directories are git-ignored.
 
+The GUI runs every action on a background STA runspace so the window stays
+responsive, and re-imports the same modules there -- it's a front end over the
+exact same `Export-OutlookPST`/`Repair-OutlookOst`/etc. functions the console
+menu calls, not a separate implementation. Confirmation prompts become message
+boxes and `Write-Log` output streams into the on-screen log pane instead of (or
+alongside) the console/log file, via `Register-SuiteLogSink`/
+`Register-SuiteConfirmHandler` in `modules/Common`.
+
 ## Layout
 
+- `M365Suite.Gui.ps1` -- WPF front end; wires the same module functions to buttons
+  instead of a text menu.
 - `modules/Common` -- logging, confirm-before-destructive gate, backup-before-modify,
-  Outlook client detection (classic vs new). Everything else depends on this.
+  Outlook client detection (classic vs new), and the log/confirm sink hooks the GUI
+  registers into. Everything else depends on this.
 - `modules/Outlook` -- PST export (classic Outlook COM automation), extracting
   individual emails back out of an existing PST (`.msg`/`.eml`, mirrors folder
   structure), and the MVP fixes: safe mode + add-in listing, OST rename/rebuild,

@@ -5,6 +5,26 @@
 
 $script:LogPath = $null
 $script:DryRun = $false
+$script:LogSinkHandler = $null
+$script:ConfirmHandler = $null
+
+function Register-SuiteLogSink {
+    <#
+    Lets a front end (the GUI) receive every log line as it's written, in addition
+    to the console/file output. Handler signature: param($Line, $Level, $Message).
+    #>
+    param([scriptblock]$Handler)
+    $script:LogSinkHandler = $Handler
+}
+
+function Register-SuiteConfirmHandler {
+    <#
+    Lets a front end replace the console's Read-Host "Type YES" prompt with its own
+    UI (e.g. a message box). Handler signature: param($Description), returns [bool].
+    #>
+    param([scriptblock]$Handler)
+    $script:ConfirmHandler = $Handler
+}
 
 function Initialize-SuiteLogging {
     param(
@@ -49,6 +69,10 @@ function Write-Log {
         }
         Add-Content -Path $script:LogPath -Value $line
     }
+
+    if ($script:LogSinkHandler) {
+        try { & $script:LogSinkHandler $line $Level $Message } catch {}
+    }
 }
 
 function Confirm-DestructiveAction {
@@ -72,10 +96,14 @@ function Confirm-DestructiveAction {
         return $true
     }
 
-    Write-Host ""
-    Write-Host "DESTRUCTIVE ACTION: $Description" -ForegroundColor Yellow
-    $response = Read-Host "Type YES to proceed"
-    $confirmed = $response -eq 'YES'
+    if ($script:ConfirmHandler) {
+        $confirmed = & $script:ConfirmHandler $Description
+    } else {
+        Write-Host ""
+        Write-Host "DESTRUCTIVE ACTION: $Description" -ForegroundColor Yellow
+        $response = Read-Host "Type YES to proceed"
+        $confirmed = $response -eq 'YES'
+    }
 
     if ($confirmed) {
         Write-Log -Message "User confirmed: $Description" -Level ACTION
@@ -165,4 +193,4 @@ function Get-OutlookClientType {
     return [pscustomobject]$result
 }
 
-Export-ModuleMember -Function Initialize-SuiteLogging, Get-SuiteDryRun, Write-Log, Confirm-DestructiveAction, Backup-FileBeforeModify, Get-OutlookClientType
+Export-ModuleMember -Function Initialize-SuiteLogging, Get-SuiteDryRun, Write-Log, Confirm-DestructiveAction, Backup-FileBeforeModify, Get-OutlookClientType, Register-SuiteLogSink, Register-SuiteConfirmHandler
