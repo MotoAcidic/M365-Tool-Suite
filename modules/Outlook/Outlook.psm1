@@ -684,10 +684,15 @@ function Get-OutlookOAuthCredentials {
     This is Windows-level, not something either client manages itself.
 
     .PARAMETER EmailAddress
-    Filter to entries whose target name contains this address -- the most
-    reliable way to find the right one(s) regardless of exact naming
+    Filter to entries whose target name or user contains this address -- the
+    most reliable way to find the right one(s) regardless of exact naming
     convention. Without it, returns every Outlook/OAuth-looking entry so you
     can eyeball the full list if an exact email match doesn't turn up anything.
+
+    .OUTPUTS
+    [pscustomobject] with Target/Type/User, parsed from cmdkey's block format
+    -- structured so a caller (the GUI's credential manager view) can display
+    and act on individual entries, not just print them.
     #>
     [CmdletBinding()]
     param(
@@ -695,13 +700,50 @@ function Get-OutlookOAuthCredentials {
     )
 
     $output = cmdkey /list 2>$null
-    $targets = $output | Select-String -Pattern 'Target:\s*(.+)' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() }
+    $records = [System.Collections.Generic.List[object]]::new()
+    $current = $null
+
+    foreach ($line in $output) {
+        if ($line -match '^\s*Target:\s*(.+)$') {
+            if ($current) { $records.Add([pscustomobject]$current) }
+            $current = [ordered]@{ Target = $Matches[1].Trim(); Type = $null; User = $null }
+        } elseif ($current -and $line -match '^\s*Type:\s*(.+)$') {
+            $current.Type = $Matches[1].Trim()
+        } elseif ($current -and $line -match '^\s*User:\s*(.+)$') {
+            $current.User = $Matches[1].Trim()
+        }
+    }
+    if ($current) { $records.Add([pscustomobject]$current) }
 
     if ($EmailAddress) {
-        return $targets | Where-Object { $_ -like "*$EmailAddress*" }
+        return $records | Where-Object { $_.Target -like "*$EmailAddress*" -or $_.User -like "*$EmailAddress*" }
     }
 
-    return $targets | Where-Object { $_ -match 'OAUTH2' -or $_ -match 'Outlook' -or $_ -match '\bOlk\b' -or $_ -match 'gmail' -or $_ -match 'google' }
+    return $records | Where-Object {
+        $_.Target -match 'OAUTH2' -or $_.Target -match 'Outlook' -or $_.Target -match '\bOlk\b' -or
+        $_.Target -match 'gmail' -or $_.Target -match 'google' -or
+        $_.User -match 'gmail' -or $_.User -match 'google'
+    }
+}
+
+function Remove-WindowsCredential {
+    <#
+    .SYNOPSIS
+    Removes one Windows Credential Manager entry by its exact target name.
+    Lower-level than Clear-OutlookOAuthCredential -- used by the GUI's
+    credential manager view, where the tech picks an exact entry from a list
+    rather than matching by email (which can match more than one entry).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Target
+    )
+
+    if (-not (Confirm-DestructiveAction -Description "Remove cached credential '$Target' -- you'll need to sign in again")) {
+        return
+    }
+    cmdkey /delete:"$Target" | Out-Null
+    Write-Log -Message "Removed cached credential '$Target'." -Level ACTION
 }
 
 function Clear-OutlookOAuthCredential {
@@ -732,20 +774,16 @@ function Clear-OutlookOAuthCredential {
         return
     }
 
-    foreach ($target in $matchingCredentials) {
-        if (-not (Confirm-DestructiveAction -Description "Remove cached credential '$target' -- you'll need to sign in again")) {
-            continue
-        }
-        cmdkey /delete:"$target" | Out-Null
-        Write-Log -Message "Removed cached credential '$target'." -Level ACTION
+    foreach ($item in $matchingCredentials) {
+        Remove-WindowsCredential -Target $item.Target
     }
 }
 
 function Show-OutlookOAuthCredentials {
     <#
-    Write-Log wrapper around Get-OutlookOAuthCredentials so console/GUI callers
-    see the list through the same log pane/file everything else uses, instead
-    of having to capture and print a return value themselves.
+    Write-Log wrapper around Get-OutlookOAuthCredentials so console callers see
+    the list through the same log pane/file everything else uses, instead of
+    having to capture and print a return value themselves.
     #>
     [CmdletBinding()]
     param(
@@ -755,10 +793,10 @@ function Show-OutlookOAuthCredentials {
     $results = Get-OutlookOAuthCredentials -EmailAddress $EmailAddress
     if ($results) {
         Write-Log -Message "Cached sign-in credentials found:" -Level INFO
-        foreach ($r in $results) { Write-Log -Message "  $r" -Level INFO }
+        foreach ($r in $results) { Write-Log -Message "  [$($r.Type)] $($r.Target)$(if ($r.User) { " (User: $($r.User))" })" -Level INFO }
     } else {
         Write-Log -Message "No matching cached sign-in credentials found." -Level INFO
     }
 }
 
-Export-ModuleMember -Function Export-OutlookPST, Export-PstEmails, Invoke-OutlookSafeMode, Repair-OutlookOst, Repair-PstFile, Reset-OutlookNavPane, Test-PstCreationPolicy, Stop-AllOutlookSessions, Repair-OutlookSync, Get-OutlookOAuthCredentials, Clear-OutlookOAuthCredential, Show-OutlookOAuthCredentials
+Export-ModuleMember -Function Export-OutlookPST, Export-PstEmails, Invoke-OutlookSafeMode, Repair-OutlookOst, Repair-PstFile, Reset-OutlookNavPane, Test-PstCreationPolicy, Stop-AllOutlookSessions, Repair-OutlookSync, Get-OutlookOAuthCredentials, Remove-WindowsCredential, Clear-OutlookOAuthCredential, Show-OutlookOAuthCredentials

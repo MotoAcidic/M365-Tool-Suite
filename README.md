@@ -134,16 +134,22 @@ provider's side but Outlook never picks up the result and just spins. The fix
 is clearing the stale cached token in Windows Credential Manager so the next
 attempt starts clean.
 
-- `Get-OutlookOAuthCredentials [-EmailAddress <addr>]` -- lists cached
-  sign-in-related Credential Manager entries. Filtered by email address when
-  given (the reliable way to find the right one); otherwise a broad
-  Outlook/OAuth/`Olk`/gmail/google match so you can eyeball everything if an
-  exact match doesn't turn up anything.
-- `Clear-OutlookOAuthCredential -EmailAddress <addr>` -- removes matching
-  entries (confirmed per-entry), forcing a clean sign-in prompt.
-- `Show-OutlookOAuthCredentials` -- `Write-Log` wrapper around the list, so
-  console/GUI output goes through the same log pane/file as everything else.
-- Console: Outlook troubleshooting > options 10/11. GUI: Outlook Fixes tab.
+- `Get-OutlookOAuthCredentials [-EmailAddress <addr>]` -- returns structured
+  `{Target, Type, User}` objects (parsed from `cmdkey /list`'s block format),
+  not bare strings, so a caller can actually show and act on individual
+  entries. Filtered by email address when given (the reliable way to find the
+  right one); otherwise a broad Outlook/OAuth/`Olk`/gmail/google match so you
+  can eyeball everything if an exact match doesn't turn up anything.
+- `Remove-WindowsCredential -Target <exact target name>` -- removes one entry
+  by its exact target (confirmed). What the GUI's management view calls per row.
+- `Clear-OutlookOAuthCredential -EmailAddress <addr>` -- console convenience:
+  removes every entry matching that email (each still confirmed individually).
+- `Show-OutlookOAuthCredentials` -- `Write-Log` wrapper around the list, for
+  the console menu.
+- **GUI**: Outlook Fixes > Sign-in hangs or loops is a live management view --
+  a table of cached credentials (optionally filtered by email), select a row
+  and remove it, auto-refreshing after. Not just a log dump.
+- **Console**: Outlook troubleshooting > options 10/11 (list / clear by email).
 
 Classic Outlook's cached tokens use a `MicrosoftOffice16_Data:OAUTH2:<email>`
 target name; new Outlook's use an `Olk/...` prefix (confirmed by inspecting a

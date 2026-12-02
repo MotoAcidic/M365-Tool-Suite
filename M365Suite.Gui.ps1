@@ -78,11 +78,16 @@ $script:Scenarios = @(
         Category = 'Outlook'
         Title = 'Sign-in hangs or loops'
         SharedFields = @(
-            @{ Name = 'EmailAddress'; Label = 'Email address of the affected account'; Type = 'Text' }
+            @{ Name = 'EmailAddress'; Label = 'Filter by email address (blank = show everything Outlook/OAuth-related)'; Type = 'Text' }
         )
         Steps = @(
-            @{ Title = 'List cached credentials'; Description = "Lists Windows Credential Manager entries related to this account's cached sign-in token."; Fields = @(); Command = 'Show-OutlookOAuthCredentials'; RunLabel = 'List credentials' }
-            @{ Title = 'Clear the cached credential'; Description = 'Removes the cached token, forcing a clean sign-in prompt next time.'; Fields = @(); Command = 'Clear-OutlookOAuthCredential'; RunLabel = 'Clear credential' }
+            @{
+                Title = 'Review and clear cached credentials'
+                Description = "Lists Windows Credential Manager entries related to sign-in tokens. Select one and remove it to force a clean sign-in prompt next time -- this is the fix for the well-documented 'sign-in hangs after completing the provider's login' issue."
+                Type = 'CredentialManager'
+                Fields = @()
+                Command = $null
+            }
             @{ Title = 'Try signing in again'; Description = "Relaunch Outlook and sign in again. If it still hangs, revoke the app's access from the provider's own security settings (e.g. Google Account > Security > Third-party access) to force a fully fresh consent, then retry."; Fields = @(); Command = $null }
         )
     }
@@ -134,7 +139,7 @@ $script:Scenarios = @(
     }
     [ordered]@{
         Category = 'Outlook'
-        Title = 'Undo last new Outlook cache clear/reset'
+        Title = 'Undo cache clear/reset'
         SharedFields = @()
         Steps = @(
             @{ Title = 'Restore the backup'; Description = 'Finds the most recent ".old-<timestamp>" backup for LocalCache/LocalState, discards whatever new Outlook rebuilt in its place, and restores the backup.'; Fields = @(); Command = 'Restore-NewOutlookCache'; RunLabel = 'Undo last cache clear/reset' }
@@ -206,6 +211,7 @@ $script:Scenarios = @(
         <Style TargetType="Button">
             <Setter Property="Padding" Value="10,6"/>
             <Setter Property="Margin" Value="0,4,0,4"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style TargetType="TextBox">
             <Setter Property="Padding" Value="6,5"/>
@@ -215,7 +221,37 @@ $script:Scenarios = @(
         </Style>
         <Style TargetType="TreeViewItem">
             <Setter Property="Foreground" Value="#FFCBD5E1"/>
-            <Setter Property="Padding" Value="4,6"/>
+            <Setter Property="Padding" Value="8,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HeaderTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="195"/>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#FF3B82F6"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#FF334155"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="SelectionUnit" Value="FullRow"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#FFE2E8F0"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="BorderBrush" Value="#FFE2E8F0"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
     </Window.Resources>
     <DockPanel LastChildFill="True">
@@ -238,10 +274,11 @@ $script:Scenarios = @(
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Left" Width="270" Background="#FF1E293B">
+        <Border DockPanel.Dock="Left" Width="250" Background="#FF1E293B">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="TROUBLESHOOTING" Foreground="#FF64748B" FontSize="11" FontWeight="Bold" Margin="16,16,16,8"/>
-                <TreeView x:Name="treeScenarios" Background="Transparent" BorderThickness="0" Margin="8,0,8,8"/>
+                <TreeView x:Name="treeScenarios" Background="Transparent" BorderThickness="0" Margin="8,0,8,8"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"/>
             </DockPanel>
         </Border>
 
@@ -265,6 +302,20 @@ $script:Scenarios = @(
                             <StackPanel x:Name="sharedFieldsHost" Margin="0,0,0,4"/>
                             <StackPanel x:Name="stepFieldsHost" Margin="0,0,0,8"/>
                             <Button x:Name="btnRunStep" Content="Run this step" HorizontalAlignment="Left" Padding="18,10" FontSize="14" Background="#FF10B981" Foreground="White" BorderThickness="0"/>
+
+                            <StackPanel x:Name="credentialManagerHost" Visibility="Collapsed">
+                                <DataGrid x:Name="dgCredentials" Height="260" Margin="0,0,0,12">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Target" Binding="{Binding Target}" Width="2*"/>
+                                        <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="*"/>
+                                        <DataGridTextColumn Header="User" Binding="{Binding User}" Width="2*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="btnRefreshCredentials" Content="Refresh" Padding="14,8"/>
+                                    <Button x:Name="btnDeleteCredential" Content="Remove selected credential" Padding="14,8" Margin="8,4,0,4" Background="#FFDC2626" Foreground="White" BorderThickness="0"/>
+                                </StackPanel>
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
@@ -280,7 +331,8 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 foreach ($name in @(
     'chkDryRun', 'lblStatus', 'txtLog', 'mainArea', 'treeScenarios',
     'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
-    'btnBack', 'btnNext', 'txtStepDescription', 'sharedFieldsHost', 'stepFieldsHost', 'btnRunStep'
+    'btnBack', 'btnNext', 'txtStepDescription', 'sharedFieldsHost', 'stepFieldsHost', 'btnRunStep',
+    'credentialManagerHost', 'dgCredentials', 'btnRefreshCredentials', 'btnDeleteCredential'
 )) {
     Set-Variable -Name $name -Value $window.FindName($name)
 }
@@ -327,7 +379,8 @@ function Invoke-GuiAction {
     param(
         [Parameter(Mandatory)][string]$Command,
         [hashtable]$Parameters = @{},
-        [string]$BusyText = 'Working...'
+        [string]$BusyText = 'Working...',
+        [scriptblock]$OnComplete
     )
 
     if ($script:BusyBox[0]) {
@@ -378,14 +431,16 @@ function Invoke-GuiAction {
     $localLblStatus = $lblStatus
     $localLogSink = $script:LogSinkClosure
     $localBusyBox = $script:BusyBox
+    $localOnComplete = $OnComplete
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(250)
     $timer.Add_Tick({
         if (-not $asyncResult.IsCompleted) { return }
         $timer.Stop()
+        $results = $null
         try {
-            $ps.EndInvoke($asyncResult)
+            $results = $ps.EndInvoke($asyncResult)
             foreach ($e in $ps.Streams.Error) {
                 & $localLogSink "[ERROR] $($e.ToString())" 'ERROR' $e.ToString()
             }
@@ -399,6 +454,14 @@ function Invoke-GuiAction {
             $localChkDryRun.IsEnabled = $true
             $localLblStatus.Text = 'Idle'
             $localBusyBox[0] = $false
+        }
+
+        # Runs AFTER the busy flag is cleared above, so an OnComplete that itself
+        # calls Invoke-GuiAction (e.g. refreshing a grid after a delete) doesn't
+        # immediately trip the "already running" guard. DispatcherTimer ticks
+        # already run on the UI thread, so this can touch WPF controls directly.
+        if ($localOnComplete) {
+            try { & $localOnComplete $results } catch { & $localLogSink "[ERROR] OnComplete failed: $($_.Exception.Message)" 'ERROR' $_.Exception.Message }
         }
     }.GetNewClosure())
     $timer.Start()
@@ -510,21 +573,52 @@ function Get-FieldValue {
 }
 
 function Update-StepProgressPills {
+    <#
+    Renders a proper connected stepper -- numbered circles (checkmark once
+    passed) joined by a line, matching the Back/Next step-at-a-time flow.
+    #>
     $stepPillsHost.Children.Clear()
     $count = $script:CurrentScenario.Steps.Count
+
     for ($i = 0; $i -lt $count; $i++) {
-        $pill = New-Object System.Windows.Shapes.Ellipse
-        $pill.Width = 10
-        $pill.Height = 10
-        $pill.Margin = '0,0,6,0'
-        if ($i -eq $script:CurrentStepIndex) {
-            $pill.Fill = [System.Windows.Media.Brushes]::DodgerBlue
-        } elseif ($i -lt $script:CurrentStepIndex) {
-            $pill.Fill = [System.Windows.Media.Brushes]::MediumSeaGreen
-        } else {
-            $pill.Fill = [System.Windows.Media.Brushes]::LightGray
+        if ($i -gt 0) {
+            $line = New-Object System.Windows.Shapes.Rectangle
+            $line.Width = 36
+            $line.Height = 2
+            $line.VerticalAlignment = 'Center'
+            $line.Fill = if ($i -le $script:CurrentStepIndex) { [System.Windows.Media.Brushes]::MediumSeaGreen } else { [System.Windows.Media.Brushes]::LightGray }
+            [void]$stepPillsHost.Children.Add($line)
         }
-        [void]$stepPillsHost.Children.Add($pill)
+
+        $border = New-Object System.Windows.Controls.Border
+        $border.Width = 24
+        $border.Height = 24
+        $border.CornerRadius = [System.Windows.CornerRadius]::new(12)
+
+        $text = New-Object System.Windows.Controls.TextBlock
+        $text.HorizontalAlignment = 'Center'
+        $text.VerticalAlignment = 'Center'
+        $text.FontSize = 11
+        $text.FontWeight = 'Bold'
+
+        if ($i -lt $script:CurrentStepIndex) {
+            $border.Background = [System.Windows.Media.Brushes]::MediumSeaGreen
+            $text.Text = [string][char]0x2713
+            $text.Foreground = [System.Windows.Media.Brushes]::White
+        } elseif ($i -eq $script:CurrentStepIndex) {
+            $border.Background = [System.Windows.Media.Brushes]::DodgerBlue
+            $text.Text = "$($i + 1)"
+            $text.Foreground = [System.Windows.Media.Brushes]::White
+        } else {
+            $border.Background = [System.Windows.Media.Brushes]::WhiteSmoke
+            $border.BorderBrush = [System.Windows.Media.Brushes]::LightGray
+            $border.BorderThickness = [System.Windows.Thickness]::new(1)
+            $text.Text = "$($i + 1)"
+            $text.Foreground = [System.Windows.Media.Brushes]::Gray
+        }
+
+        $border.Child = $text
+        [void]$stepPillsHost.Children.Add($border)
     }
 }
 
@@ -539,17 +633,36 @@ function Show-RenderedStep {
     $stepFieldsHost.Children.Clear()
     foreach ($f in $step.Fields) { [void]$stepFieldsHost.Children.Add((New-FieldPanel $f)) }
 
-    if ($step.Command) {
+    $isCredentialManager = $step.Type -eq 'CredentialManager'
+
+    if ($step.Command -and -not $isCredentialManager) {
         $btnRunStep.Visibility = 'Visible'
         $btnRunStep.Content = $step.RunLabel
     } else {
         $btnRunStep.Visibility = 'Collapsed'
     }
 
+    if ($isCredentialManager) {
+        $credentialManagerHost.Visibility = 'Visible'
+        Invoke-CredentialRefresh
+    } else {
+        $credentialManagerHost.Visibility = 'Collapsed'
+    }
+
     $btnBack.IsEnabled = $script:CurrentStepIndex -gt 0
     $btnNext.IsEnabled = $script:CurrentStepIndex -lt ($scenario.Steps.Count - 1)
 
     Update-StepProgressPills
+}
+
+function Invoke-CredentialRefresh {
+    $emailVal = Get-FieldValue 'EmailAddress'
+    $params = @{}
+    if ($emailVal) { $params.EmailAddress = $emailVal }
+    Invoke-GuiAction -Command 'Get-OutlookOAuthCredentials' -Parameters $params -BusyText 'Loading cached credentials...' -OnComplete {
+        param($results)
+        $dgCredentials.ItemsSource = $results
+    }
 }
 
 function Show-Scenario {
@@ -596,6 +709,22 @@ $btnRunStep.Add_Click({
     }
 
     Invoke-GuiAction -Command $step.Command -Parameters $params -BusyText "Running: $($step.RunLabel)..."
+})
+
+$btnRefreshCredentials.Add_Click({
+    Invoke-CredentialRefresh
+})
+
+$btnDeleteCredential.Add_Click({
+    $selected = $dgCredentials.SelectedItem
+    if (-not $selected) {
+        [System.Windows.MessageBox]::Show('Select a credential first.', 'Nothing selected', 'OK', 'Warning') | Out-Null
+        return
+    }
+    Invoke-GuiAction -Command 'Remove-WindowsCredential' -Parameters @{ Target = $selected.Target } -BusyText 'Removing credential...' -OnComplete {
+        param($results)
+        Invoke-CredentialRefresh
+    }
 })
 
 # ============================================================================
