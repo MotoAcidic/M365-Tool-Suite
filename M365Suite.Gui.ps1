@@ -227,21 +227,50 @@ $script:Scenarios = @(
         Title="M365 Tool Suite" Height="760" Width="1150" MinHeight="600" MinWidth="950"
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Background="#FFF8FAFC">
     <Window.Resources>
+        <!-- Dark palette -->
+        <SolidColorBrush x:Key="PageBg" Color="#FF0B1220"/>
+        <SolidColorBrush x:Key="PanelBg" Color="#FF151F32"/>
+        <SolidColorBrush x:Key="PanelBgHover" Color="#FF1C2A44"/>
+        <SolidColorBrush x:Key="BorderSubtle" Color="#FF293548"/>
+        <SolidColorBrush x:Key="TextPrimary" Color="#FFF1F5F9"/>
+        <SolidColorBrush x:Key="TextMuted" Color="#FF8DA0BC"/>
+        <SolidColorBrush x:Key="AccentBlue" Color="#FF3B82F6"/>
+        <SolidColorBrush x:Key="AccentGreen" Color="#FF10B981"/>
+        <SolidColorBrush x:Key="AccentRed" Color="#FFEF4444"/>
+
         <Style TargetType="Button">
             <Setter Property="Padding" Value="10,6"/>
             <Setter Property="Margin" Value="0,4,0,4"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="BorderThickness" Value="0"/>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="6,5"/>
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="Background" Value="{StaticResource PageBg}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="CaretBrush" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style TargetType="ComboBox">
-            <Setter Property="Padding" Value="6,5"/>
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="Background" Value="{StaticResource PageBg}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+        </Style>
+        <Style TargetType="Label">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
         </Style>
         <Style x:Key="LinkButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Foreground" Value="#FF3B82F6"/>
+            <Setter Property="Foreground" Value="{StaticResource AccentBlue}"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Margin" Value="0"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -255,35 +284,55 @@ $script:Scenarios = @(
             </Setter>
         </Style>
         <Style x:Key="CategoryCard" TargetType="Border">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#FFE2E8F0"/>
+            <Setter Property="Background" Value="{StaticResource PanelBg}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Width" Value="260"/>
-            <Setter Property="Height" Value="150"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Width" Value="270"/>
+            <Setter Property="Height" Value="160"/>
             <Setter Property="Margin" Value="0,0,16,16"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="#FF3B82F6"/>
-                    <Setter Property="Background" Value="#FFF8FAFC"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                    <Setter Property="Background" Value="{StaticResource PanelBgHover}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
         <Style x:Key="TaskRow" TargetType="Border">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#FFE2E8F0"/>
+            <Setter Property="Background" Value="{StaticResource PanelBg}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="16,14"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="#FF3B82F6"/>
-                    <Setter Property="Background" Value="#FFF8FAFC"/>
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                    <Setter Property="Background" Value="{StaticResource PanelBgHover}"/>
                 </Trigger>
             </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="{StaticResource AccentBlue}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="DataGridRow">
+            <Setter Property="Background" Value="{StaticResource PanelBg}"/>
         </Style>
         <Style TargetType="DataGrid">
             <Setter Property="AutoGenerateColumns" Value="False"/>
@@ -293,39 +342,45 @@ $script:Scenarios = @(
             <Setter Property="SelectionMode" Value="Single"/>
             <Setter Property="SelectionUnit" Value="FullRow"/>
             <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-            <Setter Property="HorizontalGridLinesBrush" Value="#FFE2E8F0"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="RowHeaderWidth" Value="0"/>
-            <Setter Property="BorderBrush" Value="#FFE2E8F0"/>
+            <Setter Property="Background" Value="{StaticResource PanelBg}"/>
+            <Setter Property="RowBackground" Value="{StaticResource PanelBg}"/>
+            <Setter Property="AlternatingRowBackground" Value="{StaticResource PanelBgHover}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
     </Window.Resources>
     <DockPanel LastChildFill="True">
-        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#FFE2E8F0" BorderThickness="0,0,0,1" Padding="16,10">
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="20,14">
             <DockPanel>
-                <TextBlock Text="M365 Tool Suite" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <Border Width="4" Height="22" Background="{StaticResource AccentBlue}" CornerRadius="2" Margin="0,0,10,0"/>
+                    <TextBlock Text="M365 Tool Suite" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <TextBlock x:Name="lblStatus" Text="Idle" VerticalAlignment="Center" Foreground="#FF64748B" Margin="0,0,16,0"/>
+                    <TextBlock x:Name="lblStatus" Text="Idle" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}" Margin="0,0,16,0"/>
                     <CheckBox x:Name="chkDryRun" Content="Dry-run (report only)" VerticalAlignment="Center"/>
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" Background="#FF0F172A" Height="200">
-            <DockPanel Margin="12,10,12,10">
-                <TextBlock DockPanel.Dock="Top" Text="Activity log" FontWeight="SemiBold" Foreground="#FFCBD5E1" Margin="2,0,0,6"/>
-                <TextBox x:Name="txtLog" IsReadOnly="True" FontFamily="Consolas" FontSize="11"
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource PageBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Height="200">
+            <DockPanel Margin="20,10,20,10">
+                <TextBlock DockPanel.Dock="Top" Text="Activity log" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="2,0,0,6"/>
+                <TextBox x:Name="txtLog" IsReadOnly="True" FontFamily="Consolas" FontSize="11" BorderThickness="0"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                         TextWrapping="NoWrap" Background="#FF0F172A" Foreground="#FFE2E8F0" BorderThickness="0" Padding="4"/>
+                         TextWrapping="NoWrap" Background="{StaticResource PageBg}" Foreground="{StaticResource TextPrimary}" Padding="4"/>
             </DockPanel>
         </Border>
 
-        <Border x:Name="mainArea" Background="#FFF8FAFC" Padding="28">
+        <Border x:Name="mainArea" Background="{StaticResource PageBg}" Padding="28">
 
             <!-- ============== HOME SCREEN ============== -->
             <Grid>
             <StackPanel x:Name="homeScreen" Visibility="Visible">
-                <TextBlock Text="What do you need help with?" FontSize="22" FontWeight="Bold" Margin="0,0,0,4"/>
-                <TextBlock Text="Pick a category to see its fixes." Foreground="#FF64748B" Margin="0,0,0,20"/>
+                <TextBlock Text="What do you need help with?" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,4"/>
+                <TextBlock Text="Pick a category to see its fixes." Foreground="{StaticResource TextMuted}" Margin="0,0,0,24"/>
                 <WrapPanel x:Name="categoryCardHost"/>
             </StackPanel>
 
@@ -333,7 +388,7 @@ $script:Scenarios = @(
             <DockPanel x:Name="categoryScreen" Visibility="Collapsed">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
                     <Button x:Name="btnBackToHome" Content="&#8592; Home" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
-                    <TextBlock x:Name="lblCategoryTitle" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock x:Name="lblCategoryTitle" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="taskRowHost"/>
@@ -341,26 +396,26 @@ $script:Scenarios = @(
             </DockPanel>
 
             <!-- ============== WIZARD SCREEN ============== -->
-            <Border x:Name="wizardScreen" Background="White" BorderBrush="#FFE2E8F0" BorderThickness="1" CornerRadius="8" Padding="28" Visibility="Collapsed">
+            <Border x:Name="wizardScreen" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="28" Visibility="Collapsed">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
                         <Button x:Name="btnBackToCategory" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
-                        <TextBlock x:Name="lblScenarioTitle" FontSize="20" FontWeight="Bold"/>
+                        <TextBlock x:Name="lblScenarioTitle" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
                         <StackPanel x:Name="stepPillsHost" Orientation="Horizontal" Margin="0,10,0,0"/>
-                        <TextBlock x:Name="lblStepProgress" Foreground="#FF64748B" Margin="0,8,0,0"/>
+                        <TextBlock x:Name="lblStepProgress" Foreground="{StaticResource TextMuted}" Margin="0,8,0,0"/>
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
                         <Button x:Name="btnBack" Content="Back" Width="90" Margin="0,0,8,0"/>
-                        <Button x:Name="btnNext" Content="Next" Width="90" Background="#FF3B82F6" Foreground="White" BorderThickness="0"/>
+                        <Button x:Name="btnNext" Content="Next" Width="90" Background="{StaticResource AccentBlue}" Foreground="White"/>
                     </StackPanel>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <TextBlock x:Name="txtStepDescription" TextWrapping="Wrap" Foreground="#FF334155" Margin="0,0,0,16"/>
+                            <TextBlock x:Name="txtStepDescription" TextWrapping="Wrap" Foreground="#FFCBD5E1" Margin="0,0,0,16"/>
                             <StackPanel x:Name="sharedFieldsHost" Margin="0,0,0,4"/>
                             <StackPanel x:Name="stepFieldsHost" Margin="0,0,0,8"/>
-                            <Button x:Name="btnRunStep" Content="Run this step" HorizontalAlignment="Left" Padding="18,10" FontSize="14" Background="#FF10B981" Foreground="White" BorderThickness="0"/>
+                            <Button x:Name="btnRunStep" Content="Run this step" HorizontalAlignment="Left" Padding="18,10" FontSize="14" Background="{StaticResource AccentGreen}" Foreground="White"/>
 
                             <StackPanel x:Name="credentialManagerHost" Visibility="Collapsed">
                                 <DataGrid x:Name="dgCredentials" Height="260" Margin="0,0,0,12">
@@ -372,7 +427,7 @@ $script:Scenarios = @(
                                 </DataGrid>
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="btnRefreshCredentials" Content="Refresh" Padding="14,8"/>
-                                    <Button x:Name="btnDeleteCredential" Content="Remove selected credential" Padding="14,8" Margin="8,4,0,4" Background="#FFDC2626" Foreground="White" BorderThickness="0"/>
+                                    <Button x:Name="btnDeleteCredential" Content="Remove selected credential" Padding="14,8" Margin="8,4,0,4" Background="{StaticResource AccentRed}" Foreground="White"/>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -405,7 +460,52 @@ $script:CategoryInfo = [ordered]@{
     Word    = 'Word-specific fixes.'
     Excel   = 'Excel-specific fixes.'
 }
+# Office-brand-ish accent per category -- used for the home screen's icon
+# badges and the category-color stripe on each task row.
+$script:CategoryColor = @{
+    Outlook = '#FF0078D4'
+    Office  = '#FFD83B01'
+    Word    = '#FF2B579A'
+    Excel   = '#FF217346'
+}
+# Explicit short codes rather than "first letter" -- Outlook and Office both
+# start with O, which would otherwise put an identical letter on two
+# differently-colored badges.
+$script:CategoryBadgeText = @{
+    Outlook = 'Ou'
+    Office  = 'Of'
+    Word    = 'W'
+    Excel   = 'Xl'
+}
 $script:CurrentCategory = $null
+
+function New-CategoryBadge {
+    <#
+    A colored rounded-square badge with the category's first letter --
+    deliberately plain text/color rather than an icon font glyph, since this
+    headless dev session can't visually verify a glyph actually renders
+    (wrong codepoint = an invisible/garbled box, worse than no icon at all).
+    #>
+    param([string]$Category, [int]$Size = 44)
+
+    $badge = New-Object System.Windows.Controls.Border
+    $badge.Width = $Size
+    $badge.Height = $Size
+    $badge.CornerRadius = [System.Windows.CornerRadius]::new($Size * 0.28)
+    $color = if ($script:CategoryColor.ContainsKey($Category)) { $script:CategoryColor[$Category] } else { '#FF64748B' }
+    $badge.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString($color)
+
+    $letter = New-Object System.Windows.Controls.TextBlock
+    $letter.Text = if ($script:CategoryBadgeText.ContainsKey($Category)) { $script:CategoryBadgeText[$Category] } else { $Category.Substring(0, 1) }
+    $letter.FontSize = $Size * 0.38
+    $letter.FontWeight = 'Bold'
+    $letter.Foreground = [System.Windows.Media.Brushes]::White
+    $letter.HorizontalAlignment = 'Center'
+    $letter.VerticalAlignment = 'Center'
+    $badge.Child = $letter
+
+    return $badge
+}
 
 $script:BusyBox = @($false)  # single-element array so GetNewClosure'd handlers can still write the real flag back
 $script:FieldControls = @{}
@@ -574,6 +674,7 @@ function New-FieldPanel {
     $label = New-Object System.Windows.Controls.TextBlock
     $label.Text = $FieldDef.Label
     $label.FontWeight = 'SemiBold'
+    $label.Foreground = [System.Windows.Media.Brushes]::WhiteSmoke
     $label.Margin = '0,0,0,4'
     [void]$panel.Children.Add($label)
 
@@ -648,6 +749,25 @@ function Get-FieldValue {
     return $control.Text
 }
 
+function Resolve-StepDescription {
+    <#
+    A step's Description is usually a plain string, but can be a scriptblock
+    taking a {FieldName=value} hashtable of the scenario's current
+    SharedFields -- lets a step's guidance react to what the tech already
+    typed in (e.g. tailoring the message once it recognizes a Gmail address).
+    This is a plain top-level scriptblock (no GetNewClosure), so normal scope
+    rules apply -- no cross-runspace/closure gotcha here. Used both by the
+    wizard step renderer and the category screen's task-row preview text, so
+    the two can't drift out of sync on how Description is resolved.
+    #>
+    param($Step, [hashtable]$SharedValues = @{})
+
+    if ($Step.Description -is [scriptblock]) {
+        return & $Step.Description $SharedValues
+    }
+    return $Step.Description
+}
+
 function Test-IsGmailAddress {
     <#
     Gmail/Google Workspace accounts have been observed to hit a persistent,
@@ -673,7 +793,7 @@ function Update-StepProgressPills {
             $line.Width = 36
             $line.Height = 2
             $line.VerticalAlignment = 'Center'
-            $line.Fill = if ($i -le $script:CurrentStepIndex) { [System.Windows.Media.Brushes]::MediumSeaGreen } else { [System.Windows.Media.Brushes]::LightGray }
+            $line.Fill = if ($i -le $script:CurrentStepIndex) { [System.Windows.Media.Brushes]::MediumSeaGreen } else { [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x29, 0x35, 0x48)) }
             [void]$stepPillsHost.Children.Add($line)
         }
 
@@ -697,11 +817,11 @@ function Update-StepProgressPills {
             $text.Text = "$($i + 1)"
             $text.Foreground = [System.Windows.Media.Brushes]::White
         } else {
-            $border.Background = [System.Windows.Media.Brushes]::WhiteSmoke
-            $border.BorderBrush = [System.Windows.Media.Brushes]::LightGray
+            $border.Background = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x15, 0x1F, 0x32))
+            $border.BorderBrush = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x29, 0x35, 0x48))
             $border.BorderThickness = [System.Windows.Thickness]::new(1)
             $text.Text = "$($i + 1)"
-            $text.Foreground = [System.Windows.Media.Brushes]::Gray
+            $text.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
         }
 
         $border.Child = $text
@@ -716,19 +836,9 @@ function Show-RenderedStep {
     $lblScenarioTitle.Text = $scenario.Title
     $lblStepProgress.Text = "Step $($script:CurrentStepIndex + 1) of $($scenario.Steps.Count): $($step.Title)"
 
-    # Description is usually a plain string, but can be a scriptblock taking a
-    # {FieldName=value} hashtable of the scenario's current SharedFields --
-    # lets a step's guidance react to what the tech already typed in (e.g.
-    # tailoring the message once it recognizes a Gmail address). This is a
-    # plain top-level scriptblock (no GetNewClosure), so normal scope rules
-    # apply -- no cross-runspace/closure gotcha here.
-    if ($step.Description -is [scriptblock]) {
-        $sharedValues = @{}
-        foreach ($f in $scenario.SharedFields) { $sharedValues[$f.Name] = Get-FieldValue $f.Name }
-        $txtStepDescription.Text = & $step.Description $sharedValues
-    } else {
-        $txtStepDescription.Text = $step.Description
-    }
+    $sharedValues = @{}
+    foreach ($f in $scenario.SharedFields) { $sharedValues[$f.Name] = Get-FieldValue $f.Name }
+    $txtStepDescription.Text = Resolve-StepDescription -Step $step -SharedValues $sharedValues
 
     $stepFieldsHost.Children.Clear()
     foreach ($f in $step.Fields) { [void]$stepFieldsHost.Children.Add((New-FieldPanel $f)) }
@@ -788,27 +898,45 @@ function Show-CategoryScreen {
     $btnBackToCategory.Content = "$([char]0x2190) $Category"
 
     $taskRowHost.Children.Clear()
+    $categoryBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString($script:CategoryColor[$Category])
     $tasksInCategory = $script:Scenarios | Where-Object { $_.Category -eq $Category }
     foreach ($scenario in $tasksInCategory) {
         $row = New-Object System.Windows.Controls.Border
         $row.Style = $window.FindResource('TaskRow')
+        $row.Padding = '0'
+
+        $rowDock = New-Object System.Windows.Controls.DockPanel
+
+        $stripe = New-Object System.Windows.Controls.Border
+        $stripe.Width = 5
+        $stripe.Background = $categoryBrush
+        $stripe.CornerRadius = [System.Windows.CornerRadius]::new(3, 0, 0, 3)
+        [System.Windows.Controls.DockPanel]::SetDock($stripe, [System.Windows.Controls.Dock]::Left)
+        [void]$rowDock.Children.Add($stripe)
 
         $rowPanel = New-Object System.Windows.Controls.StackPanel
+        $rowPanel.Margin = '16,14,16,14'
+
         $titleBlock = New-Object System.Windows.Controls.TextBlock
         $titleBlock.Text = $scenario.Title
         $titleBlock.FontWeight = 'SemiBold'
         $titleBlock.FontSize = 14
+        $titleBlock.Foreground = [System.Windows.Media.Brushes]::WhiteSmoke
         [void]$rowPanel.Children.Add($titleBlock)
 
+        $emptySharedValues = @{}
+        foreach ($f in $scenario.SharedFields) { $emptySharedValues[$f.Name] = $null }
+
         $descBlock = New-Object System.Windows.Controls.TextBlock
-        $descBlock.Text = $scenario.Steps[0].Description
-        $descBlock.Foreground = [System.Windows.Media.Brushes]::Gray
+        $descBlock.Text = Resolve-StepDescription -Step $scenario.Steps[0] -SharedValues $emptySharedValues
+        $descBlock.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
         $descBlock.FontSize = 12
         $descBlock.TextWrapping = 'Wrap'
         $descBlock.Margin = '0,4,0,0'
         [void]$rowPanel.Children.Add($descBlock)
 
-        $row.Child = $rowPanel
+        [void]$rowDock.Children.Add($rowPanel)
+        $row.Child = $rowDock
 
         $capturedScenario = $scenario
         $capturedShowWizardScreen = ${function:Show-WizardScreen}
@@ -897,22 +1025,28 @@ foreach ($categoryName in $categoryOrder) {
     $cardPanel = New-Object System.Windows.Controls.StackPanel
     $cardPanel.Margin = '20'
 
+    $badge = New-CategoryBadge -Category $categoryName
+    $badge.Margin = '0,0,0,12'
+    $badge.HorizontalAlignment = 'Left'
+    [void]$cardPanel.Children.Add($badge)
+
     $nameBlock = New-Object System.Windows.Controls.TextBlock
     $nameBlock.Text = $categoryName
     $nameBlock.FontSize = 18
     $nameBlock.FontWeight = 'Bold'
+    $nameBlock.Foreground = [System.Windows.Media.Brushes]::WhiteSmoke
     [void]$cardPanel.Children.Add($nameBlock)
 
     $descBlock = New-Object System.Windows.Controls.TextBlock
     $descBlock.Text = $script:CategoryInfo[$categoryName]
-    $descBlock.Foreground = [System.Windows.Media.Brushes]::Gray
+    $descBlock.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
     $descBlock.TextWrapping = 'Wrap'
-    $descBlock.Margin = '0,8,0,8'
+    $descBlock.Margin = '0,6,0,8'
     [void]$cardPanel.Children.Add($descBlock)
 
     $countBlock = New-Object System.Windows.Controls.TextBlock
     $countBlock.Text = "$($tasksInCategory.Count) fix$(if ($tasksInCategory.Count -ne 1) { 'es' })"
-    $countBlock.Foreground = [System.Windows.Media.Brushes]::DodgerBlue
+    $countBlock.Foreground = [System.Windows.Media.BrushConverter]::new().ConvertFromString($script:CategoryColor[$categoryName])
     $countBlock.FontWeight = 'SemiBold'
     $countBlock.FontSize = 12
     [void]$cardPanel.Children.Add($countBlock)
