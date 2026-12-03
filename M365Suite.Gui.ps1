@@ -326,6 +326,25 @@ $script:Scenarios = @(
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="TaskCard" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource PanelBg}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Width" Value="300"/>
+            <Setter Property="Height" Value="168"/>
+            <Setter Property="Margin" Value="0,0,18,18"/>
+            <Setter Property="Padding" Value="20"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Effect" Value="{StaticResource ShadowRest}"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
+                    <Setter Property="Background" Value="{StaticResource PanelBgHover}"/>
+                    <Setter Property="Effect" Value="{StaticResource ShadowHover}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="TaskRow" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource PanelBg}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
@@ -427,7 +446,7 @@ $script:Scenarios = @(
                     <Border Height="1" Background="{StaticResource BorderSubtle}"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="taskRowHost"/>
+                    <WrapPanel x:Name="taskRowHost"/>
                 </ScrollViewer>
             </DockPanel>
 
@@ -1057,24 +1076,24 @@ function Show-CategoryScreen {
     $tasksInCategory = @($script:Scenarios | Where-Object { $_.Category -eq $Category })
     $lblCategoryCount.Text = "$($tasksInCategory.Count) fix$(if ($tasksInCategory.Count -ne 1) { 'es' })"
     foreach ($scenario in $tasksInCategory) {
-        $row = New-Object System.Windows.Controls.Border
-        $row.Style = $window.FindResource('TaskRow')
-        $row.Padding = [System.Windows.Thickness]::new(18, 14, 18, 14)
+        $card = New-Object System.Windows.Controls.Border
+        $card.Style = $window.FindResource('TaskCard')
+        $card.ClipToBounds = $true
 
-        $rowDock = New-Object System.Windows.Controls.DockPanel
-        $rowDock.LastChildFill = $true
+        $cardDock = New-Object System.Windows.Controls.DockPanel
 
-        # One color accent per row (the badge) -- not a badge plus a separate
-        # stripe fighting for attention.
-        $rowBadge = New-CategoryBadge -Category $Category -Size 40
-        $rowBadge.Margin = [System.Windows.Thickness]::new(0, 0, 16, 0)
-        $rowBadge.VerticalAlignment = 'Center'
-        [System.Windows.Controls.DockPanel]::SetDock($rowBadge, [System.Windows.Controls.Dock]::Left)
-        [void]$rowDock.Children.Add($rowBadge)
+        # Header row: badge top-left, chevron top-right. One color accent per
+        # card (the badge) -- no separate stripe competing with it.
+        $headerRow = New-Object System.Windows.Controls.DockPanel
+        [System.Windows.Controls.DockPanel]::SetDock($headerRow, [System.Windows.Controls.Dock]::Top)
 
-        # Trailing chevron -- a basic but important affordance signalling
-        # "this row opens something," built from a 3-point polyline (no icon
-        # font, so it's guaranteed to render regardless of codepoint support).
+        $cardBadge = New-CategoryBadge -Category $Category -Size 40
+        [System.Windows.Controls.DockPanel]::SetDock($cardBadge, [System.Windows.Controls.Dock]::Left)
+        [void]$headerRow.Children.Add($cardBadge)
+
+        # Chevron affordance -- a basic but important "this opens something"
+        # signal, built from a 3-point polyline (no icon font, so it's
+        # guaranteed to render regardless of codepoint support).
         $chevron = New-Object System.Windows.Shapes.Polyline
         $chevron.Stroke = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x5B, 0x6B, 0x8C))
         $chevron.StrokeThickness = 2
@@ -1086,20 +1105,23 @@ function Show-CategoryScreen {
         [void]$chevronPts.Add([System.Windows.Point]::new(6, 6))
         [void]$chevronPts.Add([System.Windows.Point]::new(0, 12))
         $chevron.Points = $chevronPts
-        $chevron.VerticalAlignment = 'Center'
-        $chevron.Margin = [System.Windows.Thickness]::new(12, 0, 0, 0)
-        [System.Windows.Controls.DockPanel]::SetDock($chevron, [System.Windows.Controls.Dock]::Right)
-        [void]$rowDock.Children.Add($chevron)
+        $chevron.HorizontalAlignment = 'Right'
+        $chevron.VerticalAlignment = 'Top'
+        $chevron.Margin = [System.Windows.Thickness]::new(0, 10, 2, 0)
+        [void]$headerRow.Children.Add($chevron)
 
-        $rowPanel = New-Object System.Windows.Controls.StackPanel
-        $rowPanel.VerticalAlignment = 'Center'
+        [void]$cardDock.Children.Add($headerRow)
+
+        $textPanel = New-Object System.Windows.Controls.StackPanel
+        $textPanel.Margin = [System.Windows.Thickness]::new(0, 14, 0, 0)
 
         $titleBlock = New-Object System.Windows.Controls.TextBlock
         $titleBlock.Text = $scenario.Title
         $titleBlock.FontWeight = 'SemiBold'
         $titleBlock.FontSize = 15
         $titleBlock.Foreground = [System.Windows.Media.Brushes]::WhiteSmoke
-        [void]$rowPanel.Children.Add($titleBlock)
+        $titleBlock.TextWrapping = 'Wrap'
+        [void]$textPanel.Children.Add($titleBlock)
 
         $emptySharedValues = @{}
         foreach ($f in $scenario.SharedFields) { $emptySharedValues[$f.Name] = $null }
@@ -1108,19 +1130,18 @@ function Show-CategoryScreen {
         $descBlock.Text = Resolve-StepDescription -Step $scenario.Steps[0] -SharedValues $emptySharedValues
         $descBlock.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
         $descBlock.FontSize = 12
-        $descBlock.TextWrapping = 'NoWrap'
-        $descBlock.TextTrimming = 'CharacterEllipsis'
-        $descBlock.Margin = [System.Windows.Thickness]::new(0, 4, 0, 0)
-        [void]$rowPanel.Children.Add($descBlock)
+        $descBlock.TextWrapping = 'Wrap'
+        $descBlock.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
+        [void]$textPanel.Children.Add($descBlock)
 
-        [void]$rowDock.Children.Add($rowPanel)
-        $row.Child = $rowDock
+        [void]$cardDock.Children.Add($textPanel)
+        $card.Child = $cardDock
 
         $capturedScenario = $scenario
         $capturedShowWizardScreen = ${function:Show-WizardScreen}
-        $row.Add_MouseLeftButtonUp({ & $capturedShowWizardScreen $capturedScenario }.GetNewClosure())
+        $card.Add_MouseLeftButtonUp({ & $capturedShowWizardScreen $capturedScenario }.GetNewClosure())
 
-        [void]$taskRowHost.Children.Add($row)
+        [void]$taskRowHost.Children.Add($card)
     }
 
     Show-OnlyScreen 'Category'
