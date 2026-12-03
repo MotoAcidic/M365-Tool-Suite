@@ -20,19 +20,34 @@ default. Both directories are git-ignored.
 
 ### GUI design
 
-Three screens, no persistent sidebar:
+A Power-BI-inspired dashboard chrome (icon rail + canvas + console), kept in
+the suite's own dark theme:
 
-1. **Home** -- a card per category (Outlook/Office/Word/Excel), each showing a
-   short blurb and fix count. Click one to drill in.
-2. **Category** -- a flat list of that category's tasks as clickable rows
-   (title + first-step description preview). A "← Home" link goes back.
-3. **Wizard** -- the task itself: a numbered sequence of steps with Back/Next
-   navigation, each step showing a plain-language description, whatever inputs
-   it needs, and a "Run this step" button. A `"← <category name>"` link at the
-   top goes back to the task list. Multi-step scenarios exist for things that are
-   genuinely a sequence (e.g. "Won't sync" = kill sessions -> reset the right
-   client -> relaunch and verify); one-shot actions (PST export, Quick Repair)
-   are just a single-step wizard, for visual consistency.
+- **Left icon rail** -- Home plus one icon per category (Outlook/Office/Word/
+  Excel), each using the same vector icon/badge shown elsewhere. Click a
+  category icon to jump straight into its card grid, bypassing Home. The
+  active item (wherever you currently are) is highlighted; `Update-RailSelection`
+  keeps it in sync with whichever screen is showing.
+- **Three content screens**, same as before, shown to the right of the rail:
+  1. **Home** -- a card per category, each showing a short blurb and fix count.
+  2. **Category** -- a card grid of that category's tasks (icon badge, title,
+     description, trailing chevron). A "← Home" link goes back.
+  3. **Wizard** -- the task itself: a numbered sequence of steps with Back/Next
+     navigation, each step showing a plain-language description, whatever
+     inputs it needs, and a "Run this step" button. A `"← <category name>"`
+     link at the top goes back to the task grid. Multi-step scenarios exist
+     for things that are genuinely a sequence (e.g. "Won't sync" = kill
+     sessions -> reset the right client -> relaunch and verify); one-shot
+     actions (PST export, Quick Repair) are just a single-step wizard, for
+     visual consistency.
+- **Centered loading overlay** -- `Invoke-GuiAction` shows a dimmed backdrop
+  over the content area with a pulsing 3-dot indicator and the busy text
+  while an action runs, instead of only a corner status label. The dot
+  animation is a `DispatcherTimer` toggling `Opacity` on three fresh
+  `Ellipse` objects (no Storyboard, no shared-brush risk).
+- **Console** -- the activity log, now with a terminal-style header (three
+  colored dots + "Console" label) instead of a plain "Activity log" caption.
+  Still the same `Write-Log` output stream underneath.
 
 This is entirely data-driven: `$script:Scenarios` near the top of
 `M365Suite.Gui.ps1` is one array of `{ Category, Title, SharedFields, Steps }`

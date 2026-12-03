@@ -415,13 +415,23 @@ $script:Scenarios = @(
 
         <Border DockPanel.Dock="Bottom" Background="{StaticResource PageBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Height="200">
             <DockPanel Margin="20,10,20,10">
-                <TextBlock DockPanel.Dock="Top" Text="Activity log" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" Margin="2,0,0,6"/>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="2,0,0,8">
+                    <Ellipse Width="10" Height="10" Fill="#FFEF4444" Margin="0,0,6,0"/>
+                    <Ellipse Width="10" Height="10" Fill="#FFF59E0B" Margin="0,0,6,0"/>
+                    <Ellipse Width="10" Height="10" Fill="#FF10B981" Margin="0,0,12,0"/>
+                    <TextBlock Text="Console" FontWeight="SemiBold" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                </StackPanel>
                 <TextBox x:Name="txtLog" IsReadOnly="True" FontFamily="Consolas" FontSize="11" BorderThickness="0"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                          TextWrapping="NoWrap" Background="{StaticResource PageBg}" Foreground="{StaticResource TextPrimary}" Padding="4"/>
             </DockPanel>
         </Border>
 
+        <Border DockPanel.Dock="Left" Width="84" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0">
+            <StackPanel x:Name="railHost" Margin="0,14,0,0"/>
+        </Border>
+
+        <Grid>
         <Border x:Name="mainArea" Background="{StaticResource PageBg}" Padding="28">
 
             <!-- ============== HOME SCREEN ============== -->
@@ -491,6 +501,19 @@ $script:Scenarios = @(
             </Border>
             </Grid>
         </Border>
+
+        <!-- Centered loading overlay (not a corner status text): covers the
+             content area only, leaving the rail/header/console visible. -->
+        <Border x:Name="loadingOverlay" Background="#CC070B14" Visibility="Collapsed">
+            <Border Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1"
+                    CornerRadius="12" Padding="36,32" HorizontalAlignment="Center" VerticalAlignment="Center" Effect="{StaticResource ShadowPanel}">
+                <StackPanel HorizontalAlignment="Center">
+                    <StackPanel x:Name="loadingDotsHost" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,18"/>
+                    <TextBlock x:Name="lblLoadingText" Foreground="{StaticResource TextPrimary}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </Border>
+        </Grid>
     </DockPanel>
 </Window>
 '@
@@ -499,7 +522,8 @@ $reader = New-Object System.Xml.XmlNodeReader $xaml
 $window = [Windows.Markup.XamlReader]::Load($reader)
 
 foreach ($name in @(
-    'chkDryRun', 'lblStatus', 'txtLog', 'mainArea',
+    'chkDryRun', 'lblStatus', 'txtLog', 'mainArea', 'railHost',
+    'loadingOverlay', 'loadingDotsHost', 'lblLoadingText',
     'homeScreen', 'categoryCardHost',
     'categoryScreen', 'btnBackToHome', 'categoryTitleBadgeHost', 'lblCategoryTitle', 'lblCategoryCount', 'taskRowHost',
     'wizardScreen', 'btnBackToCategory', 'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
@@ -644,6 +668,36 @@ function New-CategoryIcon {
     }
 }
 
+function New-HomeIcon {
+    <# Simple house outline -- roof polyline + body rectangle, same
+       basic-primitive approach as the other icons. #>
+    $canvas = New-Object System.Windows.Controls.Canvas
+    $canvas.Width = 20
+    $canvas.Height = 18
+
+    $roof = New-Object System.Windows.Shapes.Polyline
+    $roof.Stroke = [System.Windows.Media.Brushes]::White
+    $roof.StrokeThickness = 1.6
+    $roof.StrokeLineJoin = 'Round'
+    $roofPts = New-Object System.Windows.Media.PointCollection
+    [void]$roofPts.Add([System.Windows.Point]::new(1, 8))
+    [void]$roofPts.Add([System.Windows.Point]::new(10, 1))
+    [void]$roofPts.Add([System.Windows.Point]::new(19, 8))
+    $roof.Points = $roofPts
+    [void]$canvas.Children.Add($roof)
+
+    $body = New-Object System.Windows.Shapes.Rectangle
+    $body.Width = 14
+    $body.Height = 9
+    $body.Stroke = [System.Windows.Media.Brushes]::White
+    $body.StrokeThickness = 1.6
+    [System.Windows.Controls.Canvas]::SetLeft($body, 3)
+    [System.Windows.Controls.Canvas]::SetTop($body, 8)
+    [void]$canvas.Children.Add($body)
+
+    return $canvas
+}
+
 function New-CategoryBadge {
     <#
     A rounded-square badge with a gradient fill in the category's accent
@@ -708,6 +762,61 @@ $script:ConfirmSinkClosure = {
     return $box[0]
 }.GetNewClosure()
 
+$script:LoadingDotTimer = $null
+
+function Show-LoadingOverlay {
+    <#
+    Centered loading indicator (card + 3 pulsing dots + busy text) instead of
+    just a corner status label. Dot animation is driven by toggling Opacity on
+    a timer, not a Storyboard -- simple, and each Ellipse here is its own
+    freshly-created object, so there's no shared-brush bleed risk.
+    #>
+    param([string]$Text)
+
+    $lblLoadingText.Text = $Text
+    $loadingDotsHost.Children.Clear()
+    $dots = @()
+    for ($i = 0; $i -lt 3; $i++) {
+        $dot = New-Object System.Windows.Shapes.Ellipse
+        $dot.Width = 10
+        $dot.Height = 10
+        $dot.Margin = [System.Windows.Thickness]::new(4, 0, 4, 0)
+        $dot.Fill = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x3B, 0x82, 0xF6))
+        $dot.Opacity = 0.3
+        [void]$loadingDotsHost.Children.Add($dot)
+        $dots += $dot
+    }
+    $loadingOverlay.Visibility = 'Visible'
+
+    Stop-LoadingDotAnimation
+
+    # GetNewClosure() here means the tick body needs locals, not $script:/bare
+    # function-name references -- same rule as everywhere else in this file.
+    $indexBox = @(0)
+    $localDots = $dots
+    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(350)
+    $timer.Add_Tick({
+        foreach ($d in $localDots) { $d.Opacity = 0.3 }
+        $localDots[$indexBox[0] % $localDots.Count].Opacity = 1.0
+        $indexBox[0]++
+    }.GetNewClosure())
+    $timer.Start()
+    $script:LoadingDotTimer = $timer
+}
+
+function Stop-LoadingDotAnimation {
+    if ($script:LoadingDotTimer) {
+        $script:LoadingDotTimer.Stop()
+        $script:LoadingDotTimer = $null
+    }
+}
+
+function Hide-LoadingOverlay {
+    Stop-LoadingDotAnimation
+    $loadingOverlay.Visibility = 'Collapsed'
+}
+
 function Invoke-GuiAction {
     <#
     Runs $Command (a module function name) on a background STA runspace (Outlook
@@ -733,6 +842,7 @@ function Invoke-GuiAction {
     $mainArea.IsEnabled = $false
     $chkDryRun.IsEnabled = $false
     $lblStatus.Text = $BusyText
+    Show-LoadingOverlay -Text $BusyText
 
     $dryRun = [bool]$chkDryRun.IsChecked
 
@@ -773,6 +883,7 @@ function Invoke-GuiAction {
     $localLogSink = $script:LogSinkClosure
     $localBusyBox = $script:BusyBox
     $localOnComplete = $OnComplete
+    $localHideOverlay = ${function:Hide-LoadingOverlay}
 
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(250)
@@ -795,6 +906,7 @@ function Invoke-GuiAction {
             $localChkDryRun.IsEnabled = $true
             $localLblStatus.Text = 'Idle'
             $localBusyBox[0] = $false
+            & $localHideOverlay
         }
 
         # Runs AFTER the busy flag is cleared above, so an OnComplete that itself
@@ -1059,12 +1171,14 @@ function Show-OnlyScreen {
 
 function Show-HomeScreen {
     Show-OnlyScreen 'Home'
+    Update-RailSelection -ActiveKey 'Home'
 }
 
 function Show-CategoryScreen {
     param([string]$Category)
 
     $script:CurrentCategory = $Category
+    Update-RailSelection -ActiveKey $Category
     $lblCategoryTitle.Text = $Category
     $btnBackToCategory.Content = "$([char]0x2190) $Category"
     $categoryTitleBadgeHost.Content = New-CategoryBadge -Category $Category -Size 40
@@ -1151,6 +1265,7 @@ function Show-WizardScreen {
     param($Scenario)
 
     $script:CurrentScenario = $Scenario
+    $script:CurrentCategory = $Scenario.Category
     $script:CurrentStepIndex = 0
     $script:FieldControls = @{}
 
@@ -1159,6 +1274,7 @@ function Show-WizardScreen {
 
     Show-RenderedStep
     Show-OnlyScreen 'Wizard'
+    Update-RailSelection -ActiveKey $Scenario.Category
 }
 
 $btnBack.Add_Click({
@@ -1209,6 +1325,83 @@ $btnDeleteCredential.Add_Click({
         Invoke-CredentialRefresh
     }
 })
+
+# ============================================================================
+# Left icon rail -- quick jump to Home or straight into a category, Power-BI-
+# style compact rail rather than the earlier full tree view.
+# ============================================================================
+function New-RailItem {
+    param([string]$Key, [string]$Label, [System.Windows.UIElement]$Icon)
+
+    $item = New-Object System.Windows.Controls.Border
+    $item.Tag = $Key
+    $item.Height = 64
+    $item.Margin = [System.Windows.Thickness]::new(8, 2, 8, 2)
+    $item.CornerRadius = [System.Windows.CornerRadius]::new(8)
+    $item.Background = [System.Windows.Media.Brushes]::Transparent
+    $item.BorderThickness = [System.Windows.Thickness]::new(0)
+    $item.Cursor = [System.Windows.Input.Cursors]::Hand
+
+    $stack = New-Object System.Windows.Controls.StackPanel
+    $stack.HorizontalAlignment = 'Center'
+    $stack.VerticalAlignment = 'Center'
+
+    $iconHost = New-Object System.Windows.Controls.ContentControl
+    $iconHost.Content = $Icon
+    $iconHost.HorizontalAlignment = 'Center'
+    [void]$stack.Children.Add($iconHost)
+
+    $labelBlock = New-Object System.Windows.Controls.TextBlock
+    $labelBlock.Text = $Label
+    $labelBlock.FontSize = 10
+    $labelBlock.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
+    $labelBlock.HorizontalAlignment = 'Center'
+    $labelBlock.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
+    [void]$stack.Children.Add($labelBlock)
+
+    $item.Child = $stack
+    return $item
+}
+
+function Update-RailSelection {
+    <#
+    Highlights whichever rail item matches the current screen -- Home, or
+    the category behind whatever's showing (category list or wizard).
+    #>
+    param([string]$ActiveKey)
+
+    foreach ($item in $railHost.Children) {
+        if ($item.Tag -eq $ActiveKey) {
+            $item.Background = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x1C, 0x27, 0x40))
+            $item.BorderThickness = [System.Windows.Thickness]::new(3, 0, 0, 0)
+            $item.BorderBrush = [System.Windows.Media.Brushes]::DodgerBlue
+        } else {
+            $item.Background = [System.Windows.Media.Brushes]::Transparent
+            $item.BorderThickness = [System.Windows.Thickness]::new(0)
+        }
+    }
+}
+
+$homeIconHost = New-HomeIcon
+$homeRailItem = New-RailItem -Key 'Home' -Label 'Home' -Icon $homeIconHost
+$capturedShowHomeScreen = ${function:Show-HomeScreen}
+$homeRailItem.Add_MouseLeftButtonUp({ & $capturedShowHomeScreen }.GetNewClosure())
+[void]$railHost.Children.Add($homeRailItem)
+
+$railDivider = New-Object System.Windows.Controls.Border
+$railDivider.Height = 1
+$railDivider.Margin = [System.Windows.Thickness]::new(16, 10, 16, 10)
+$railDivider.Background = $window.FindResource('BorderSubtle')
+[void]$railHost.Children.Add($railDivider)
+
+foreach ($categoryName in @('Outlook', 'Office', 'Word', 'Excel')) {
+    $railBadge = New-CategoryBadge -Category $categoryName -Size 32
+    $railItem = New-RailItem -Key $categoryName -Label $categoryName -Icon $railBadge
+    $capturedCategoryForRail = $categoryName
+    $capturedShowCategoryScreenForRail = ${function:Show-CategoryScreen}
+    $railItem.Add_MouseLeftButtonUp({ & $capturedShowCategoryScreenForRail $capturedCategoryForRail }.GetNewClosure())
+    [void]$railHost.Children.Add($railItem)
+}
 
 # ============================================================================
 # Home screen: category cards
