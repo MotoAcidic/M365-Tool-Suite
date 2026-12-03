@@ -331,8 +331,8 @@ $script:Scenarios = @(
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Padding" Value="16,14"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Effect" Value="{StaticResource ShadowRest}"/>
             <Style.Triggers>
@@ -415,12 +415,16 @@ $script:Scenarios = @(
 
             <!-- ============== CATEGORY SCREEN ============== -->
             <DockPanel x:Name="categoryScreen" Visibility="Collapsed">
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-                    <Button x:Name="btnBackToHome" Content="&#8592; Home" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
-                    <StackPanel Orientation="Horizontal">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,22">
+                    <Button x:Name="btnBackToHome" Content="&#8592; Home" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,14"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
                         <ContentControl x:Name="categoryTitleBadgeHost" Margin="0,0,14,0"/>
-                        <TextBlock x:Name="lblCategoryTitle" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="lblCategoryTitle" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
+                            <TextBlock x:Name="lblCategoryCount" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2,0,0"/>
+                        </StackPanel>
                     </StackPanel>
+                    <Border Height="1" Background="{StaticResource BorderSubtle}"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="taskRowHost"/>
@@ -478,7 +482,7 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 foreach ($name in @(
     'chkDryRun', 'lblStatus', 'txtLog', 'mainArea',
     'homeScreen', 'categoryCardHost',
-    'categoryScreen', 'btnBackToHome', 'categoryTitleBadgeHost', 'lblCategoryTitle', 'taskRowHost',
+    'categoryScreen', 'btnBackToHome', 'categoryTitleBadgeHost', 'lblCategoryTitle', 'lblCategoryCount', 'taskRowHost',
     'wizardScreen', 'btnBackToCategory', 'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
     'btnBack', 'btnNext', 'txtStepDescription', 'sharedFieldsHost', 'stepFieldsHost', 'btnRunStep',
     'credentialManagerHost', 'dgCredentials', 'btnRefreshCredentials', 'btnDeleteCredential'
@@ -1047,36 +1051,53 @@ function Show-CategoryScreen {
     $categoryTitleBadgeHost.Content = New-CategoryBadge -Category $Category -Size 40
 
     $taskRowHost.Children.Clear()
-    $categoryBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString($script:CategoryColor[$Category])
-    $tasksInCategory = $script:Scenarios | Where-Object { $_.Category -eq $Category }
+    # @() forces array semantics -- Where-Object returns a bare (unwrapped)
+    # single object when exactly one match exists, and .Count on that would
+    # then resolve to the hashtable's own key count (4) instead of "1".
+    $tasksInCategory = @($script:Scenarios | Where-Object { $_.Category -eq $Category })
+    $lblCategoryCount.Text = "$($tasksInCategory.Count) fix$(if ($tasksInCategory.Count -ne 1) { 'es' })"
     foreach ($scenario in $tasksInCategory) {
         $row = New-Object System.Windows.Controls.Border
         $row.Style = $window.FindResource('TaskRow')
-        $row.Padding = '0'
+        $row.Padding = [System.Windows.Thickness]::new(18, 14, 18, 14)
 
         $rowDock = New-Object System.Windows.Controls.DockPanel
+        $rowDock.LastChildFill = $true
 
-        $stripe = New-Object System.Windows.Controls.Border
-        $stripe.Width = 5
-        $stripe.Background = $categoryBrush
-        $stripe.CornerRadius = [System.Windows.CornerRadius]::new(3, 0, 0, 3)
-        [System.Windows.Controls.DockPanel]::SetDock($stripe, [System.Windows.Controls.Dock]::Left)
-        [void]$rowDock.Children.Add($stripe)
-
-        $rowBadge = New-CategoryBadge -Category $Category -Size 36
-        $rowBadge.Margin = '14,0,0,0'
+        # One color accent per row (the badge) -- not a badge plus a separate
+        # stripe fighting for attention.
+        $rowBadge = New-CategoryBadge -Category $Category -Size 40
+        $rowBadge.Margin = [System.Windows.Thickness]::new(0, 0, 16, 0)
         $rowBadge.VerticalAlignment = 'Center'
         [System.Windows.Controls.DockPanel]::SetDock($rowBadge, [System.Windows.Controls.Dock]::Left)
         [void]$rowDock.Children.Add($rowBadge)
 
+        # Trailing chevron -- a basic but important affordance signalling
+        # "this row opens something," built from a 3-point polyline (no icon
+        # font, so it's guaranteed to render regardless of codepoint support).
+        $chevron = New-Object System.Windows.Shapes.Polyline
+        $chevron.Stroke = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x5B, 0x6B, 0x8C))
+        $chevron.StrokeThickness = 2
+        $chevron.StrokeLineJoin = 'Round'
+        $chevron.StrokeStartLineCap = 'Round'
+        $chevron.StrokeEndLineCap = 'Round'
+        $chevronPts = New-Object System.Windows.Media.PointCollection
+        [void]$chevronPts.Add([System.Windows.Point]::new(0, 0))
+        [void]$chevronPts.Add([System.Windows.Point]::new(6, 6))
+        [void]$chevronPts.Add([System.Windows.Point]::new(0, 12))
+        $chevron.Points = $chevronPts
+        $chevron.VerticalAlignment = 'Center'
+        $chevron.Margin = [System.Windows.Thickness]::new(12, 0, 0, 0)
+        [System.Windows.Controls.DockPanel]::SetDock($chevron, [System.Windows.Controls.Dock]::Right)
+        [void]$rowDock.Children.Add($chevron)
+
         $rowPanel = New-Object System.Windows.Controls.StackPanel
         $rowPanel.VerticalAlignment = 'Center'
-        $rowPanel.Margin = '14,14,16,14'
 
         $titleBlock = New-Object System.Windows.Controls.TextBlock
         $titleBlock.Text = $scenario.Title
         $titleBlock.FontWeight = 'SemiBold'
-        $titleBlock.FontSize = 14
+        $titleBlock.FontSize = 15
         $titleBlock.Foreground = [System.Windows.Media.Brushes]::WhiteSmoke
         [void]$rowPanel.Children.Add($titleBlock)
 
@@ -1087,8 +1108,9 @@ function Show-CategoryScreen {
         $descBlock.Text = Resolve-StepDescription -Step $scenario.Steps[0] -SharedValues $emptySharedValues
         $descBlock.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
         $descBlock.FontSize = 12
-        $descBlock.TextWrapping = 'Wrap'
-        $descBlock.Margin = '0,4,0,0'
+        $descBlock.TextWrapping = 'NoWrap'
+        $descBlock.TextTrimming = 'CharacterEllipsis'
+        $descBlock.Margin = [System.Windows.Thickness]::new(0, 4, 0, 0)
         [void]$rowPanel.Children.Add($descBlock)
 
         [void]$rowDock.Children.Add($rowPanel)
@@ -1172,7 +1194,8 @@ $btnDeleteCredential.Add_Click({
 # ============================================================================
 $categoryOrder = @('Outlook', 'Office', 'Word', 'Excel')
 foreach ($categoryName in $categoryOrder) {
-    $tasksInCategory = $script:Scenarios | Where-Object { $_.Category -eq $categoryName }
+    # Same @() array-wrapping fix as Show-CategoryScreen -- see its comment.
+    $tasksInCategory = @($script:Scenarios | Where-Object { $_.Category -eq $categoryName })
     if (-not $tasksInCategory) { continue }
 
     $card = New-Object System.Windows.Controls.Border
