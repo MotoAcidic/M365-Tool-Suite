@@ -228,10 +228,11 @@ $script:Scenarios = @(
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Background="#FFF8FAFC">
     <Window.Resources>
         <!-- Dark palette -->
-        <SolidColorBrush x:Key="PageBg" Color="#FF0B1220"/>
-        <SolidColorBrush x:Key="PanelBg" Color="#FF151F32"/>
-        <SolidColorBrush x:Key="PanelBgHover" Color="#FF1C2A44"/>
-        <SolidColorBrush x:Key="BorderSubtle" Color="#FF293548"/>
+        <SolidColorBrush x:Key="PageBg" Color="#FF070B14"/>
+        <SolidColorBrush x:Key="PanelBg" Color="#FF1C2740"/>
+        <SolidColorBrush x:Key="PanelBgHover" Color="#FF27365A"/>
+        <SolidColorBrush x:Key="BorderSubtle" Color="#FF3B4C72"/>
+        <SolidColorBrush x:Key="PanelEdgeHighlight" Color="#FF4A5D87"/>
         <SolidColorBrush x:Key="TextPrimary" Color="#FFF1F5F9"/>
         <SolidColorBrush x:Key="TextMuted" Color="#FF8DA0BC"/>
         <SolidColorBrush x:Key="AccentBlue" Color="#FF3B82F6"/>
@@ -416,7 +417,10 @@ $script:Scenarios = @(
             <DockPanel x:Name="categoryScreen" Visibility="Collapsed">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
                     <Button x:Name="btnBackToHome" Content="&#8592; Home" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
-                    <TextBlock x:Name="lblCategoryTitle" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <ContentControl x:Name="categoryTitleBadgeHost" Margin="0,0,14,0"/>
+                        <TextBlock x:Name="lblCategoryTitle" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="taskRowHost"/>
@@ -474,7 +478,7 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 foreach ($name in @(
     'chkDryRun', 'lblStatus', 'txtLog', 'mainArea',
     'homeScreen', 'categoryCardHost',
-    'categoryScreen', 'btnBackToHome', 'lblCategoryTitle', 'taskRowHost',
+    'categoryScreen', 'btnBackToHome', 'categoryTitleBadgeHost', 'lblCategoryTitle', 'taskRowHost',
     'wizardScreen', 'btnBackToCategory', 'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
     'btnBack', 'btnNext', 'txtStepDescription', 'sharedFieldsHost', 'stepFieldsHost', 'btnRunStep',
     'credentialManagerHost', 'dgCredentials', 'btnRefreshCredentials', 'btnDeleteCredential'
@@ -1040,6 +1044,7 @@ function Show-CategoryScreen {
     $script:CurrentCategory = $Category
     $lblCategoryTitle.Text = $Category
     $btnBackToCategory.Content = "$([char]0x2190) $Category"
+    $categoryTitleBadgeHost.Content = New-CategoryBadge -Category $Category -Size 40
 
     $taskRowHost.Children.Clear()
     $categoryBrush = [System.Windows.Media.BrushConverter]::new().ConvertFromString($script:CategoryColor[$Category])
@@ -1058,8 +1063,15 @@ function Show-CategoryScreen {
         [System.Windows.Controls.DockPanel]::SetDock($stripe, [System.Windows.Controls.Dock]::Left)
         [void]$rowDock.Children.Add($stripe)
 
+        $rowBadge = New-CategoryBadge -Category $Category -Size 36
+        $rowBadge.Margin = '14,0,0,0'
+        $rowBadge.VerticalAlignment = 'Center'
+        [System.Windows.Controls.DockPanel]::SetDock($rowBadge, [System.Windows.Controls.Dock]::Left)
+        [void]$rowDock.Children.Add($rowBadge)
+
         $rowPanel = New-Object System.Windows.Controls.StackPanel
-        $rowPanel.Margin = '16,14,16,14'
+        $rowPanel.VerticalAlignment = 'Center'
+        $rowPanel.Margin = '14,14,16,14'
 
         $titleBlock = New-Object System.Windows.Controls.TextBlock
         $titleBlock.Text = $scenario.Title
