@@ -238,6 +238,30 @@ $script:Scenarios = @(
         <SolidColorBrush x:Key="AccentGreen" Color="#FF10B981"/>
         <SolidColorBrush x:Key="AccentRed" Color="#FFEF4444"/>
 
+        <!-- Gradient fills: button backgrounds and the header accent get a
+             diagonal gradient instead of a flat color for a richer look. -->
+        <LinearGradientBrush x:Key="BlueGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF60A5FA" Offset="0"/>
+            <GradientStop Color="#FF2563EB" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="GreenGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF34D399" Offset="0"/>
+            <GradientStop Color="#FF059669" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="RedGradient" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FFF87171" Offset="0"/>
+            <GradientStop Color="#FFDC2626" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- Card depth: a soft resting shadow that intensifies on hover,
+             giving cards a subtle "lift" without needing any animation.
+             (Animating a shared StaticResource brush/effect would bleed
+             across every element using it; swapping the whole Effect
+             reference via a Trigger Setter has no such risk.) -->
+        <DropShadowEffect x:Key="ShadowRest" Color="#FF000000" BlurRadius="14" ShadowDepth="3" Opacity="0.35" Direction="270"/>
+        <DropShadowEffect x:Key="ShadowHover" Color="#FF3B82F6" BlurRadius="26" ShadowDepth="4" Opacity="0.45" Direction="270"/>
+        <DropShadowEffect x:Key="ShadowPanel" Color="#FF000000" BlurRadius="20" ShadowDepth="4" Opacity="0.4" Direction="270"/>
+
         <Style TargetType="Button">
             <Setter Property="Padding" Value="10,6"/>
             <Setter Property="Margin" Value="0,4,0,4"/>
@@ -287,15 +311,17 @@ $script:Scenarios = @(
             <Setter Property="Background" Value="{StaticResource PanelBg}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Width" Value="270"/>
-            <Setter Property="Height" Value="160"/>
-            <Setter Property="Margin" Value="0,0,16,16"/>
+            <Setter Property="Height" Value="168"/>
+            <Setter Property="Margin" Value="0,0,18,18"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Effect" Value="{StaticResource ShadowRest}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
                     <Setter Property="Background" Value="{StaticResource PanelBgHover}"/>
+                    <Setter Property="Effect" Value="{StaticResource ShadowHover}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -303,14 +329,16 @@ $script:Scenarios = @(
             <Setter Property="Background" Value="{StaticResource PanelBg}"/>
             <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="10"/>
             <Setter Property="Padding" Value="16,14"/>
             <Setter Property="Margin" Value="0,0,0,10"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Effect" Value="{StaticResource ShadowRest}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
                     <Setter Property="Background" Value="{StaticResource PanelBgHover}"/>
+                    <Setter Property="Effect" Value="{StaticResource ShadowHover}"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -355,7 +383,7 @@ $script:Scenarios = @(
         <Border DockPanel.Dock="Top" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,0,1" Padding="20,14">
             <DockPanel>
                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                    <Border Width="4" Height="22" Background="{StaticResource AccentBlue}" CornerRadius="2" Margin="0,0,10,0"/>
+                    <Border Width="5" Height="24" Background="{StaticResource BlueGradient}" CornerRadius="3" Margin="0,0,12,0"/>
                     <TextBlock Text="M365 Tool Suite" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -396,7 +424,7 @@ $script:Scenarios = @(
             </DockPanel>
 
             <!-- ============== WIZARD SCREEN ============== -->
-            <Border x:Name="wizardScreen" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="28" Visibility="Collapsed">
+            <Border x:Name="wizardScreen" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="28" Visibility="Collapsed" Effect="{StaticResource ShadowPanel}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
                         <Button x:Name="btnBackToCategory" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
@@ -407,7 +435,7 @@ $script:Scenarios = @(
 
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
                         <Button x:Name="btnBack" Content="Back" Width="90" Margin="0,0,8,0"/>
-                        <Button x:Name="btnNext" Content="Next" Width="90" Background="{StaticResource AccentBlue}" Foreground="White"/>
+                        <Button x:Name="btnNext" Content="Next" Width="90" Background="{StaticResource BlueGradient}" Foreground="White"/>
                     </StackPanel>
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -415,7 +443,7 @@ $script:Scenarios = @(
                             <TextBlock x:Name="txtStepDescription" TextWrapping="Wrap" Foreground="#FFCBD5E1" Margin="0,0,0,16"/>
                             <StackPanel x:Name="sharedFieldsHost" Margin="0,0,0,4"/>
                             <StackPanel x:Name="stepFieldsHost" Margin="0,0,0,8"/>
-                            <Button x:Name="btnRunStep" Content="Run this step" HorizontalAlignment="Left" Padding="18,10" FontSize="14" Background="{StaticResource AccentGreen}" Foreground="White"/>
+                            <Button x:Name="btnRunStep" Content="Run this step" HorizontalAlignment="Left" Padding="20,11" FontSize="14" FontWeight="SemiBold" Background="{StaticResource GreenGradient}" Foreground="White"/>
 
                             <StackPanel x:Name="credentialManagerHost" Visibility="Collapsed">
                                 <DataGrid x:Name="dgCredentials" Height="260" Margin="0,0,0,12">
@@ -427,7 +455,7 @@ $script:Scenarios = @(
                                 </DataGrid>
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="btnRefreshCredentials" Content="Refresh" Padding="14,8"/>
-                                    <Button x:Name="btnDeleteCredential" Content="Remove selected credential" Padding="14,8" Margin="8,4,0,4" Background="{StaticResource AccentRed}" Foreground="White"/>
+                                    <Button x:Name="btnDeleteCredential" Content="Remove selected credential" Padding="14,8" Margin="8,4,0,4" Background="{StaticResource RedGradient}" Foreground="White"/>
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -479,30 +507,146 @@ $script:CategoryBadgeText = @{
 }
 $script:CurrentCategory = $null
 
+function New-MailIcon {
+    <#
+    Simple envelope: a rounded rectangle outline + a V-shaped flap polyline.
+    Built from basic shape primitives with explicit coordinates (not an icon
+    font glyph) -- guaranteed to render exactly as drawn, no codepoint/font
+    availability to get wrong.
+    #>
+    $canvas = New-Object System.Windows.Controls.Canvas
+    $canvas.Width = 20
+    $canvas.Height = 17
+
+    $rect = New-Object System.Windows.Shapes.Rectangle
+    $rect.Width = 20; $rect.Height = 13
+    $rect.RadiusX = 2; $rect.RadiusY = 2
+    $rect.Stroke = [System.Windows.Media.Brushes]::White
+    $rect.StrokeThickness = 1.6
+    [System.Windows.Controls.Canvas]::SetTop($rect, 4)
+    [void]$canvas.Children.Add($rect)
+
+    $flap = New-Object System.Windows.Shapes.Polyline
+    $flap.Stroke = [System.Windows.Media.Brushes]::White
+    $flap.StrokeThickness = 1.6
+    $flap.StrokeLineJoin = 'Round'
+    $pts = New-Object System.Windows.Media.PointCollection
+    [void]$pts.Add([System.Windows.Point]::new(1, 5))
+    [void]$pts.Add([System.Windows.Point]::new(10, 14))
+    [void]$pts.Add([System.Windows.Point]::new(19, 5))
+    $flap.Points = $pts
+    [void]$canvas.Children.Add($flap)
+
+    return $canvas
+}
+
+function New-GridIcon {
+    <# 2x2 grid of filled rounded squares -- "apps/suite" motif for Office. #>
+    $canvas = New-Object System.Windows.Controls.Canvas
+    $canvas.Width = 18
+    $canvas.Height = 18
+
+    foreach ($pos in @(@(0, 0), @(10, 0), @(0, 10), @(10, 10))) {
+        $sq = New-Object System.Windows.Shapes.Rectangle
+        $sq.Width = 8; $sq.Height = 8
+        $sq.RadiusX = 2; $sq.RadiusY = 2
+        $sq.Fill = [System.Windows.Media.Brushes]::White
+        [System.Windows.Controls.Canvas]::SetLeft($sq, $pos[0])
+        [System.Windows.Controls.Canvas]::SetTop($sq, $pos[1])
+        [void]$canvas.Children.Add($sq)
+    }
+
+    return $canvas
+}
+
+function New-DocumentIcon {
+    <#
+    A page outline with either 3 horizontal lines (Word, text-document motif)
+    or a 3x3 grid of lines (Excel, spreadsheet motif).
+    #>
+    param([switch]$GridLines)
+
+    $canvas = New-Object System.Windows.Controls.Canvas
+    $canvas.Width = 18
+    $canvas.Height = 20
+
+    $page = New-Object System.Windows.Shapes.Rectangle
+    $page.Width = 16; $page.Height = 20
+    $page.RadiusX = 2; $page.RadiusY = 2
+    $page.Stroke = [System.Windows.Media.Brushes]::White
+    $page.StrokeThickness = 1.6
+    [System.Windows.Controls.Canvas]::SetLeft($page, 1)
+    [void]$canvas.Children.Add($page)
+
+    if ($GridLines) {
+        foreach ($x in @(7, 11)) {
+            $v = New-Object System.Windows.Shapes.Line
+            $v.X1 = $x; $v.X2 = $x; $v.Y1 = 3; $v.Y2 = 17
+            $v.Stroke = [System.Windows.Media.Brushes]::White
+            $v.StrokeThickness = 1
+            [void]$canvas.Children.Add($v)
+        }
+        foreach ($y in @(8, 13)) {
+            $h = New-Object System.Windows.Shapes.Line
+            $h.X1 = 3; $h.X2 = 15; $h.Y1 = $y; $h.Y2 = $y
+            $h.Stroke = [System.Windows.Media.Brushes]::White
+            $h.StrokeThickness = 1
+            [void]$canvas.Children.Add($h)
+        }
+    } else {
+        foreach ($y in @(7, 11, 15)) {
+            $h = New-Object System.Windows.Shapes.Line
+            $h.X1 = 4; $h.X2 = 14; $h.Y1 = $y; $h.Y2 = $y
+            $h.Stroke = [System.Windows.Media.Brushes]::White
+            $h.StrokeThickness = 1.4
+            [void]$canvas.Children.Add($h)
+        }
+    }
+
+    return $canvas
+}
+
+function New-CategoryIcon {
+    param([string]$Category)
+    switch ($Category) {
+        'Outlook' { return New-MailIcon }
+        'Office'  { return New-GridIcon }
+        'Word'    { return New-DocumentIcon }
+        'Excel'   { return New-DocumentIcon -GridLines }
+        default   { return New-GridIcon }
+    }
+}
+
 function New-CategoryBadge {
     <#
-    A colored rounded-square badge with the category's first letter --
-    deliberately plain text/color rather than an icon font glyph, since this
-    headless dev session can't visually verify a glyph actually renders
-    (wrong codepoint = an invisible/garbled box, worse than no icon at all).
+    A rounded-square badge with a gradient fill in the category's accent
+    color and a simple vector icon (shape primitives, not a font glyph --
+    this headless dev session can't visually verify a glyph actually renders;
+    a wrong codepoint is a garbled box, worse than no icon at all).
     #>
-    param([string]$Category, [int]$Size = 44)
+    param([string]$Category, [int]$Size = 48)
 
     $badge = New-Object System.Windows.Controls.Border
     $badge.Width = $Size
     $badge.Height = $Size
-    $badge.CornerRadius = [System.Windows.CornerRadius]::new($Size * 0.28)
-    $color = if ($script:CategoryColor.ContainsKey($Category)) { $script:CategoryColor[$Category] } else { '#FF64748B' }
-    $badge.Background = [System.Windows.Media.BrushConverter]::new().ConvertFromString($color)
+    $badge.CornerRadius = [System.Windows.CornerRadius]::new($Size * 0.26)
 
-    $letter = New-Object System.Windows.Controls.TextBlock
-    $letter.Text = if ($script:CategoryBadgeText.ContainsKey($Category)) { $script:CategoryBadgeText[$Category] } else { $Category.Substring(0, 1) }
-    $letter.FontSize = $Size * 0.38
-    $letter.FontWeight = 'Bold'
-    $letter.Foreground = [System.Windows.Media.Brushes]::White
-    $letter.HorizontalAlignment = 'Center'
-    $letter.VerticalAlignment = 'Center'
-    $badge.Child = $letter
+    $baseColor = if ($script:CategoryColor.ContainsKey($Category)) { $script:CategoryColor[$Category] } else { '#FF64748B' }
+    $baseColorObj = [System.Windows.Media.ColorConverter]::ConvertFromString($baseColor)
+    $lightColorObj = [System.Windows.Media.Color]::FromArgb(255,
+        [Math]::Min(255, $baseColorObj.R + 40), [Math]::Min(255, $baseColorObj.G + 40), [Math]::Min(255, $baseColorObj.B + 40))
+
+    $gradient = New-Object System.Windows.Media.LinearGradientBrush
+    $gradient.StartPoint = [System.Windows.Point]::new(0, 0)
+    $gradient.EndPoint = [System.Windows.Point]::new(1, 1)
+    [void]$gradient.GradientStops.Add([System.Windows.Media.GradientStop]::new($lightColorObj, 0))
+    [void]$gradient.GradientStops.Add([System.Windows.Media.GradientStop]::new($baseColorObj, 1))
+    $badge.Background = $gradient
+
+    $icon = New-CategoryIcon -Category $Category
+    $icon.HorizontalAlignment = 'Center'
+    $icon.VerticalAlignment = 'Center'
+    $badge.Child = $icon
 
     return $badge
 }
