@@ -23,19 +23,24 @@ default. Both directories are git-ignored.
 A Power-BI-inspired dashboard chrome (icon rail + canvas + console), kept in
 the suite's own dark theme:
 
-- **Left icon rail** -- Home plus one icon per category (Outlook/Office/Word/
-  Excel), each using the same vector icon/badge shown elsewhere. Click a
-  category icon to jump straight into its card grid, bypassing Home. The
-  active item (wherever you currently are) is highlighted; `Update-RailSelection`
-  keeps it in sync with whichever screen is showing.
-- **Three content screens**, same as before, shown to the right of the rail:
-  1. **Home** -- a card per category, each showing a short blurb and fix count.
-  2. **Category** -- a card grid of that category's tasks (icon badge, title,
-     description, trailing chevron). A "← Home" link goes back.
-  3. **Wizard** -- the task itself: a numbered sequence of steps with Back/Next
+- **Left nav rail (280px, scrollable)** -- every task in the suite is listed
+  here, not just categories. Structure: Home row, then one expandable section
+  per category (icon badge, name, task count, chevron). Clicking a category
+  header toggles that section's tasks in/out of the rail; clicking a task row
+  goes straight to its wizard. Whichever row is "active" (Home or the current
+  task) is highlighted, kept in sync by `Build-RailNav`, which fully rebuilds
+  the rail from `$script:ActiveNavKey`/`$script:ExpandedCategories` on every
+  navigation event rather than patching individual rows. This replaced an
+  earlier icon-only rail + separate category-grid screen -- the whole point of
+  this version is that every fix is one click away without an intermediate
+  "pick a category" screen.
+- **Two content screens**, shown to the right of the rail:
+  1. **Home** -- a card per category (short blurb, fix count). Clicking a card
+     doesn't navigate anywhere; it just expands that category in the rail so
+     its tasks are visible, since the rail is the only place tasks render now.
+  2. **Wizard** -- the task itself: a numbered sequence of steps with Back/Next
      navigation, each step showing a plain-language description, whatever
-     inputs it needs, and a "Run this step" button. A `"← <category name>"`
-     link at the top goes back to the task grid. Multi-step scenarios exist
+     inputs it needs, and a "Run this step" button. Multi-step scenarios exist
      for things that are genuinely a sequence (e.g. "Won't sync" = kill
      sessions -> reset the right client -> relaunch and verify); one-shot
      actions (PST export, Quick Repair) are just a single-step wizard, for
@@ -64,17 +69,26 @@ in (Sign-in hangs or loops uses this to tailor its message once it recognizes
 a Gmail-looking address).
 
 **A closure gotcha worth knowing if you touch this file:** a few click handlers
-(category cards, task rows, the field Browse buttons) are built inside loops
-and need `.GetNewClosure()` to capture the right per-iteration value (which
-category, which field). That closure fully detaches the scriptblock from the
-normal scope chain -- not just variables, but *function resolution too* -- so
-a bare call to a sibling function like `Show-WizardScreen` or
-`Select-SuiteFile` from inside one of these handlers fails at click time with
-"term not recognized", even though the function is right there in the same
-file. The fix is to capture the function itself as a reference before
-building the closure (`$captured = ${function:Show-WizardScreen}`) and invoke
-it via `& $captured $arg` instead of calling it by name. Every closure in this
-file follows that pattern now; keep doing so for new ones.
+(category cards, task rows, category header toggles, the field Browse
+buttons) are built inside loops/functions and need `.GetNewClosure()` to
+capture the right per-iteration value (which category, which field). That
+closure fully detaches the scriptblock from the normal scope chain -- not
+just variables, but *function resolution and `$script:` variable resolution
+too* -- so a bare call to a sibling function like `Show-WizardScreen` or
+`Build-RailNav`, or a bare read/write of a `$script:` hashtable like
+`$script:ExpandedCategories`, from inside one of these handlers fails at
+click time ("term not recognized" / "cannot index into a null array"), even
+though the function/variable is right there in the same file. This bit the
+category-header toggle handler in `Build-RailNav` specifically, since that
+closure is built inside a function (closures built directly at the script's
+top level, like the Home card handlers, are less exposed to this but are
+still captured the same way for consistency). The fix is to capture both the
+function and the `$script:` variable as locals before building the closure
+(`$captured = ${function:Build-RailNav}`; `$capturedMap = $script:ExpandedCategories`
+-- hashtables are reference types, so mutating the captured local still
+mutates the real one) and invoke/reference those locals instead of the bare
+names. Every closure in this file follows that pattern now; keep doing so for
+new ones.
 
 Every action still runs on a background STA runspace so the window stays
 responsive, re-importing the same modules there -- this is a front end over the

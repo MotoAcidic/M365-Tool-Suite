@@ -326,42 +326,6 @@ $script:Scenarios = @(
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="TaskCard" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource PanelBg}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Width" Value="300"/>
-            <Setter Property="Height" Value="168"/>
-            <Setter Property="Margin" Value="0,0,18,18"/>
-            <Setter Property="Padding" Value="20"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Effect" Value="{StaticResource ShadowRest}"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
-                    <Setter Property="Background" Value="{StaticResource PanelBgHover}"/>
-                    <Setter Property="Effect" Value="{StaticResource ShadowHover}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="TaskRow" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource PanelBg}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource BorderSubtle}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
-            <Setter Property="Padding" Value="18,14"/>
-            <Setter Property="Margin" Value="0,0,0,12"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Effect" Value="{StaticResource ShadowRest}"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="BorderBrush" Value="{StaticResource AccentBlue}"/>
-                    <Setter Property="Background" Value="{StaticResource PanelBgHover}"/>
-                    <Setter Property="Effect" Value="{StaticResource ShadowHover}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
         <Style TargetType="DataGridColumnHeader">
             <Setter Property="Background" Value="{StaticResource BorderSubtle}"/>
             <Setter Property="Foreground" Value="{StaticResource TextPrimary}"/>
@@ -427,8 +391,10 @@ $script:Scenarios = @(
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Left" Width="84" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0">
-            <StackPanel x:Name="railHost" Margin="0,14,0,0"/>
+        <Border DockPanel.Dock="Left" Width="280" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="railHost" Margin="0,14,0,14"/>
+            </ScrollViewer>
         </Border>
 
         <Grid>
@@ -438,33 +404,14 @@ $script:Scenarios = @(
             <Grid>
             <StackPanel x:Name="homeScreen" Visibility="Visible">
                 <TextBlock Text="What do you need help with?" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" Margin="0,0,0,4"/>
-                <TextBlock Text="Pick a category to see its fixes." Foreground="{StaticResource TextMuted}" Margin="0,0,0,24"/>
+                <TextBlock Text="Browse every fix on the left, or jump to a category below." Foreground="{StaticResource TextMuted}" Margin="0,0,0,24"/>
                 <WrapPanel x:Name="categoryCardHost"/>
             </StackPanel>
-
-            <!-- ============== CATEGORY SCREEN ============== -->
-            <DockPanel x:Name="categoryScreen" Visibility="Collapsed">
-                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,22">
-                    <Button x:Name="btnBackToHome" Content="&#8592; Home" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,14"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-                        <ContentControl x:Name="categoryTitleBadgeHost" Margin="0,0,14,0"/>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock x:Name="lblCategoryTitle" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
-                            <TextBlock x:Name="lblCategoryCount" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,2,0,0"/>
-                        </StackPanel>
-                    </StackPanel>
-                    <Border Height="1" Background="{StaticResource BorderSubtle}"/>
-                </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <WrapPanel x:Name="taskRowHost"/>
-                </ScrollViewer>
-            </DockPanel>
 
             <!-- ============== WIZARD SCREEN ============== -->
             <Border x:Name="wizardScreen" Background="{StaticResource PanelBg}" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="28" Visibility="Collapsed" Effect="{StaticResource ShadowPanel}">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
-                        <Button x:Name="btnBackToCategory" Style="{StaticResource LinkButton}" HorizontalAlignment="Left" Margin="0,0,0,10"/>
                         <TextBlock x:Name="lblScenarioTitle" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
                         <StackPanel x:Name="stepPillsHost" Orientation="Horizontal" Margin="0,10,0,0"/>
                         <TextBlock x:Name="lblStepProgress" Foreground="{StaticResource TextMuted}" Margin="0,8,0,0"/>
@@ -525,8 +472,7 @@ foreach ($name in @(
     'chkDryRun', 'lblStatus', 'txtLog', 'mainArea', 'railHost',
     'loadingOverlay', 'loadingDotsHost', 'lblLoadingText',
     'homeScreen', 'categoryCardHost',
-    'categoryScreen', 'btnBackToHome', 'categoryTitleBadgeHost', 'lblCategoryTitle', 'lblCategoryCount', 'taskRowHost',
-    'wizardScreen', 'btnBackToCategory', 'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
+    'wizardScreen', 'lblScenarioTitle', 'stepPillsHost', 'lblStepProgress',
     'btnBack', 'btnNext', 'txtStepDescription', 'sharedFieldsHost', 'stepFieldsHost', 'btnRunStep',
     'credentialManagerHost', 'dgCredentials', 'btnRefreshCredentials', 'btnDeleteCredential'
 )) {
@@ -556,7 +502,6 @@ $script:CategoryBadgeText = @{
     Word    = 'W'
     Excel   = 'Xl'
 }
-$script:CurrentCategory = $null
 
 function New-MailIcon {
     <#
@@ -1160,112 +1105,27 @@ function Invoke-CredentialRefresh {
 
 function Show-OnlyScreen {
     <#
-    The three screens (home/category/wizard) live stacked in the same Grid
-    cell -- showing one means collapsing the other two.
+    Home and Wizard live stacked in the same Grid cell -- showing one means
+    collapsing the other. (A separate "Category" screen used to exist here;
+    removed once full task navigation moved to the left rail, since browsing
+    a category's tasks is now the rail's job, not a third screen's.)
     #>
     param([string]$Name)
     $homeScreen.Visibility = if ($Name -eq 'Home') { 'Visible' } else { 'Collapsed' }
-    $categoryScreen.Visibility = if ($Name -eq 'Category') { 'Visible' } else { 'Collapsed' }
     $wizardScreen.Visibility = if ($Name -eq 'Wizard') { 'Visible' } else { 'Collapsed' }
 }
 
 function Show-HomeScreen {
+    $script:ActiveNavKey = 'Home'
     Show-OnlyScreen 'Home'
-    Update-RailSelection -ActiveKey 'Home'
-}
-
-function Show-CategoryScreen {
-    param([string]$Category)
-
-    $script:CurrentCategory = $Category
-    Update-RailSelection -ActiveKey $Category
-    $lblCategoryTitle.Text = $Category
-    $btnBackToCategory.Content = "$([char]0x2190) $Category"
-    $categoryTitleBadgeHost.Content = New-CategoryBadge -Category $Category -Size 40
-
-    $taskRowHost.Children.Clear()
-    # @() forces array semantics -- Where-Object returns a bare (unwrapped)
-    # single object when exactly one match exists, and .Count on that would
-    # then resolve to the hashtable's own key count (4) instead of "1".
-    $tasksInCategory = @($script:Scenarios | Where-Object { $_.Category -eq $Category })
-    $lblCategoryCount.Text = "$($tasksInCategory.Count) fix$(if ($tasksInCategory.Count -ne 1) { 'es' })"
-    foreach ($scenario in $tasksInCategory) {
-        $card = New-Object System.Windows.Controls.Border
-        $card.Style = $window.FindResource('TaskCard')
-        $card.ClipToBounds = $true
-
-        $cardDock = New-Object System.Windows.Controls.DockPanel
-
-        # Header row: badge top-left, chevron top-right. One color accent per
-        # card (the badge) -- no separate stripe competing with it.
-        $headerRow = New-Object System.Windows.Controls.DockPanel
-        [System.Windows.Controls.DockPanel]::SetDock($headerRow, [System.Windows.Controls.Dock]::Top)
-
-        $cardBadge = New-CategoryBadge -Category $Category -Size 40
-        [System.Windows.Controls.DockPanel]::SetDock($cardBadge, [System.Windows.Controls.Dock]::Left)
-        [void]$headerRow.Children.Add($cardBadge)
-
-        # Chevron affordance -- a basic but important "this opens something"
-        # signal, built from a 3-point polyline (no icon font, so it's
-        # guaranteed to render regardless of codepoint support).
-        $chevron = New-Object System.Windows.Shapes.Polyline
-        $chevron.Stroke = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x5B, 0x6B, 0x8C))
-        $chevron.StrokeThickness = 2
-        $chevron.StrokeLineJoin = 'Round'
-        $chevron.StrokeStartLineCap = 'Round'
-        $chevron.StrokeEndLineCap = 'Round'
-        $chevronPts = New-Object System.Windows.Media.PointCollection
-        [void]$chevronPts.Add([System.Windows.Point]::new(0, 0))
-        [void]$chevronPts.Add([System.Windows.Point]::new(6, 6))
-        [void]$chevronPts.Add([System.Windows.Point]::new(0, 12))
-        $chevron.Points = $chevronPts
-        $chevron.HorizontalAlignment = 'Right'
-        $chevron.VerticalAlignment = 'Top'
-        $chevron.Margin = [System.Windows.Thickness]::new(0, 10, 2, 0)
-        [void]$headerRow.Children.Add($chevron)
-
-        [void]$cardDock.Children.Add($headerRow)
-
-        $textPanel = New-Object System.Windows.Controls.StackPanel
-        $textPanel.Margin = [System.Windows.Thickness]::new(0, 14, 0, 0)
-
-        $titleBlock = New-Object System.Windows.Controls.TextBlock
-        $titleBlock.Text = $scenario.Title
-        $titleBlock.FontWeight = 'SemiBold'
-        $titleBlock.FontSize = 15
-        $titleBlock.Foreground = [System.Windows.Media.Brushes]::WhiteSmoke
-        $titleBlock.TextWrapping = 'Wrap'
-        [void]$textPanel.Children.Add($titleBlock)
-
-        $emptySharedValues = @{}
-        foreach ($f in $scenario.SharedFields) { $emptySharedValues[$f.Name] = $null }
-
-        $descBlock = New-Object System.Windows.Controls.TextBlock
-        $descBlock.Text = Resolve-StepDescription -Step $scenario.Steps[0] -SharedValues $emptySharedValues
-        $descBlock.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
-        $descBlock.FontSize = 12
-        $descBlock.TextWrapping = 'Wrap'
-        $descBlock.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
-        [void]$textPanel.Children.Add($descBlock)
-
-        [void]$cardDock.Children.Add($textPanel)
-        $card.Child = $cardDock
-
-        $capturedScenario = $scenario
-        $capturedShowWizardScreen = ${function:Show-WizardScreen}
-        $card.Add_MouseLeftButtonUp({ & $capturedShowWizardScreen $capturedScenario }.GetNewClosure())
-
-        [void]$taskRowHost.Children.Add($card)
-    }
-
-    Show-OnlyScreen 'Category'
+    Build-RailNav
 }
 
 function Show-WizardScreen {
     param($Scenario)
 
+    $script:ActiveNavKey = $Scenario.Title
     $script:CurrentScenario = $Scenario
-    $script:CurrentCategory = $Scenario.Category
     $script:CurrentStepIndex = 0
     $script:FieldControls = @{}
 
@@ -1274,7 +1134,7 @@ function Show-WizardScreen {
 
     Show-RenderedStep
     Show-OnlyScreen 'Wizard'
-    Update-RailSelection -ActiveKey $Scenario.Category
+    Build-RailNav
 }
 
 $btnBack.Add_Click({
@@ -1327,88 +1187,176 @@ $btnDeleteCredential.Add_Click({
 })
 
 # ============================================================================
-# Left icon rail -- quick jump to Home or straight into a category, Power-BI-
-# style compact rail rather than the earlier full tree view.
+# Left nav -- full task-level navigation, not just category icons. Custom-
+# built from Border/StackPanel (not a WPF TreeView) so it gets the exact
+# styling/wrapping/scrolling this app wants, rather than fighting the default
+# TreeView chrome that caused problems earlier (clipped text, stray horizontal
+# scrollbar, washed-out selection highlight on a dark background).
 # ============================================================================
-function New-RailItem {
-    param([string]$Key, [string]$Label, [System.Windows.UIElement]$Icon)
+$script:ExpandedCategories = @{}
+foreach ($cat in @('Outlook', 'Office', 'Word', 'Excel')) { $script:ExpandedCategories[$cat] = $true }
+$script:ActiveNavKey = 'Home'
 
-    $item = New-Object System.Windows.Controls.Border
-    $item.Tag = $Key
-    $item.Height = 64
-    $item.Margin = [System.Windows.Thickness]::new(8, 2, 8, 2)
-    $item.CornerRadius = [System.Windows.CornerRadius]::new(8)
-    $item.Background = [System.Windows.Media.Brushes]::Transparent
-    $item.BorderThickness = [System.Windows.Thickness]::new(0)
-    $item.Cursor = [System.Windows.Input.Cursors]::Hand
+function New-NavRow {
+    <#
+    One clickable row: optional leading icon, label text, optional trailing
+    element (count badge or chevron). $IndentLevel controls left padding so
+    tasks read as nested under their category without a WPF TreeView's
+    indentation guides/expand-arrows.
+    #>
+    param(
+        [string]$Key,
+        [System.Windows.UIElement]$Icon,
+        [string]$Label,
+        [System.Windows.UIElement]$Trailing,
+        [int]$IndentLevel = 0,
+        [bool]$Bold = $false
+    )
 
-    $stack = New-Object System.Windows.Controls.StackPanel
-    $stack.HorizontalAlignment = 'Center'
-    $stack.VerticalAlignment = 'Center'
+    $row = New-Object System.Windows.Controls.Border
+    $row.Tag = $Key
+    $row.CornerRadius = [System.Windows.CornerRadius]::new(6)
+    $row.Margin = [System.Windows.Thickness]::new(8, 1, 8, 1)
+    $row.Padding = [System.Windows.Thickness]::new((14 + ($IndentLevel * 26)), 9, 10, 9)
+    $row.Background = [System.Windows.Media.Brushes]::Transparent
+    $row.Cursor = [System.Windows.Input.Cursors]::Hand
 
-    $iconHost = New-Object System.Windows.Controls.ContentControl
-    $iconHost.Content = $Icon
-    $iconHost.HorizontalAlignment = 'Center'
-    [void]$stack.Children.Add($iconHost)
+    $dock = New-Object System.Windows.Controls.DockPanel
+
+    if ($Trailing) {
+        [System.Windows.Controls.DockPanel]::SetDock($Trailing, [System.Windows.Controls.Dock]::Right)
+        [void]$dock.Children.Add($Trailing)
+    }
+
+    if ($Icon) {
+        $iconHost = New-Object System.Windows.Controls.ContentControl
+        $iconHost.Content = $Icon
+        $iconHost.VerticalAlignment = 'Center'
+        $iconHost.Margin = [System.Windows.Thickness]::new(0, 0, 10, 0)
+        [System.Windows.Controls.DockPanel]::SetDock($iconHost, [System.Windows.Controls.Dock]::Left)
+        [void]$dock.Children.Add($iconHost)
+    }
 
     $labelBlock = New-Object System.Windows.Controls.TextBlock
     $labelBlock.Text = $Label
-    $labelBlock.FontSize = 10
-    $labelBlock.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
-    $labelBlock.HorizontalAlignment = 'Center'
-    $labelBlock.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
-    [void]$stack.Children.Add($labelBlock)
+    $labelBlock.VerticalAlignment = 'Center'
+    $labelBlock.TextTrimming = 'CharacterEllipsis'
+    $labelBlock.FontSize = if ($Bold) { 14 } else { 13 }
+    $labelBlock.FontWeight = if ($Bold) { 'SemiBold' } else { 'Normal' }
+    $labelBlock.Foreground = if ($Bold) {
+        [System.Windows.Media.Brushes]::WhiteSmoke
+    } else {
+        [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0xB0, 0xBE, 0xD4))
+    }
+    [void]$dock.Children.Add($labelBlock)
 
-    $item.Child = $stack
-    return $item
+    $row.Child = $dock
+    return $row
 }
 
-function Update-RailSelection {
-    <#
-    Highlights whichever rail item matches the current screen -- Home, or
-    the category behind whatever's showing (category list or wizard).
-    #>
-    param([string]$ActiveKey)
+function New-NavChevron {
+    param([bool]$Expanded)
+    $chevron = New-Object System.Windows.Shapes.Polyline
+    $chevron.Stroke = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
+    $chevron.StrokeThickness = 1.8
+    $chevron.StrokeLineJoin = 'Round'
+    $chevron.VerticalAlignment = 'Center'
+    $pts = New-Object System.Windows.Media.PointCollection
+    if ($Expanded) {
+        # pointing down
+        [void]$pts.Add([System.Windows.Point]::new(0, 0))
+        [void]$pts.Add([System.Windows.Point]::new(5, 5))
+        [void]$pts.Add([System.Windows.Point]::new(10, 0))
+    } else {
+        # pointing right
+        [void]$pts.Add([System.Windows.Point]::new(0, 0))
+        [void]$pts.Add([System.Windows.Point]::new(5, 5))
+        [void]$pts.Add([System.Windows.Point]::new(0, 10))
+    }
+    $chevron.Points = $pts
+    return $chevron
+}
 
-    foreach ($item in $railHost.Children) {
-        if ($item.Tag -eq $ActiveKey) {
-            $item.Background = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x1C, 0x27, 0x40))
-            $item.BorderThickness = [System.Windows.Thickness]::new(3, 0, 0, 0)
-            $item.BorderBrush = [System.Windows.Media.Brushes]::DodgerBlue
-        } else {
-            $item.Background = [System.Windows.Media.Brushes]::Transparent
-            $item.BorderThickness = [System.Windows.Thickness]::new(0)
+function Build-RailNav {
+    <#
+    Fully rebuilds the left nav from current state ($script:ExpandedCategories,
+    $script:ActiveNavKey) every time it's called -- simpler and more robust
+    than trying to patch individual rows in place, and cheap enough (a couple
+    dozen small elements) that rebuilding on every navigation is not a
+    performance concern.
+    #>
+    $railHost.Children.Clear()
+
+    $homeIcon = New-HomeIcon
+    $homeRow = New-NavRow -Key 'Home' -Icon $homeIcon -Label 'Home' -Bold $true
+    if ($script:ActiveNavKey -eq 'Home') {
+        $homeRow.Background = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x1C, 0x27, 0x40))
+    }
+    $capturedShowHomeScreen = ${function:Show-HomeScreen}
+    $homeRow.Add_MouseLeftButtonUp({ & $capturedShowHomeScreen }.GetNewClosure())
+    [void]$railHost.Children.Add($homeRow)
+
+    $divider = New-Object System.Windows.Controls.Border
+    $divider.Height = 1
+    $divider.Margin = [System.Windows.Thickness]::new(16, 10, 16, 10)
+    $divider.Background = $window.FindResource('BorderSubtle')
+    [void]$railHost.Children.Add($divider)
+
+    foreach ($categoryName in @('Outlook', 'Office', 'Word', 'Excel')) {
+        $tasksInCategory = @($script:Scenarios | Where-Object { $_.Category -eq $categoryName })
+        if (-not $tasksInCategory) { continue }
+        $isExpanded = $script:ExpandedCategories[$categoryName]
+
+        $badge = New-CategoryBadge -Category $categoryName -Size 26
+        $countBadge = New-Object System.Windows.Controls.TextBlock
+        $countBadge.Text = "$($tasksInCategory.Count)"
+        $countBadge.FontSize = 11
+        $countBadge.Foreground = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x8D, 0xA0, 0xBC))
+        $countBadge.VerticalAlignment = 'Center'
+        $countBadge.Margin = [System.Windows.Thickness]::new(0, 0, 6, 0)
+
+        $trailingPanel = New-Object System.Windows.Controls.StackPanel
+        $trailingPanel.Orientation = 'Horizontal'
+        [void]$trailingPanel.Children.Add($countBadge)
+        [void]$trailingPanel.Children.Add((New-NavChevron -Expanded $isExpanded))
+
+        $header = New-NavRow -Key "cat:$categoryName" -Icon $badge -Label $categoryName -Trailing $trailingPanel -Bold $true
+        $capturedCategoryName = $categoryName
+        $capturedExpandedCategories = $script:ExpandedCategories
+        $capturedBuildRailNavForHeader = ${function:Build-RailNav}
+        $header.Add_MouseLeftButtonUp({
+            $capturedExpandedCategories[$capturedCategoryName] = -not $capturedExpandedCategories[$capturedCategoryName]
+            & $capturedBuildRailNavForHeader
+        }.GetNewClosure())
+        [void]$railHost.Children.Add($header)
+
+        if ($isExpanded) {
+            foreach ($scenario in $tasksInCategory) {
+                $taskRow = New-NavRow -Key $scenario.Title -Label $scenario.Title -IndentLevel 1
+                if ($script:ActiveNavKey -eq $scenario.Title) {
+                    $taskRow.Background = [System.Windows.Media.SolidColorBrush]::new([System.Windows.Media.Color]::FromRgb(0x1C, 0x27, 0x40))
+                    $taskRow.Child.Children[0].FontWeight = 'SemiBold'
+                    $taskRow.Child.Children[0].Foreground = [System.Windows.Media.Brushes]::WhiteSmoke
+                }
+                $capturedScenario = $scenario
+                $capturedShowWizardScreen = ${function:Show-WizardScreen}
+                $taskRow.Add_MouseLeftButtonUp({ & $capturedShowWizardScreen $capturedScenario }.GetNewClosure())
+                [void]$railHost.Children.Add($taskRow)
+            }
         }
     }
 }
 
-$homeIconHost = New-HomeIcon
-$homeRailItem = New-RailItem -Key 'Home' -Label 'Home' -Icon $homeIconHost
-$capturedShowHomeScreen = ${function:Show-HomeScreen}
-$homeRailItem.Add_MouseLeftButtonUp({ & $capturedShowHomeScreen }.GetNewClosure())
-[void]$railHost.Children.Add($homeRailItem)
-
-$railDivider = New-Object System.Windows.Controls.Border
-$railDivider.Height = 1
-$railDivider.Margin = [System.Windows.Thickness]::new(16, 10, 16, 10)
-$railDivider.Background = $window.FindResource('BorderSubtle')
-[void]$railHost.Children.Add($railDivider)
-
-foreach ($categoryName in @('Outlook', 'Office', 'Word', 'Excel')) {
-    $railBadge = New-CategoryBadge -Category $categoryName -Size 32
-    $railItem = New-RailItem -Key $categoryName -Label $categoryName -Icon $railBadge
-    $capturedCategoryForRail = $categoryName
-    $capturedShowCategoryScreenForRail = ${function:Show-CategoryScreen}
-    $railItem.Add_MouseLeftButtonUp({ & $capturedShowCategoryScreenForRail $capturedCategoryForRail }.GetNewClosure())
-    [void]$railHost.Children.Add($railItem)
-}
+Build-RailNav
 
 # ============================================================================
 # Home screen: category cards
 # ============================================================================
 $categoryOrder = @('Outlook', 'Office', 'Word', 'Excel')
 foreach ($categoryName in $categoryOrder) {
-    # Same @() array-wrapping fix as Show-CategoryScreen -- see its comment.
+    # @() forces array semantics -- Where-Object returns a bare (unwrapped)
+    # single object when exactly one match exists, and .Count on that would
+    # then resolve to the hashtable's own key count instead of the real total.
     $tasksInCategory = @($script:Scenarios | Where-Object { $_.Category -eq $categoryName })
     if (-not $tasksInCategory) { continue }
 
@@ -1446,18 +1394,22 @@ foreach ($categoryName in $categoryOrder) {
 
     $card.Child = $cardPanel
 
+    # Clicking a Home card doesn't navigate anywhere -- it just makes sure
+    # that category is expanded in the left nav, where the actual tasks live.
     $capturedCategory = $categoryName
-    $capturedShowCategoryScreen = ${function:Show-CategoryScreen}
-    $card.Add_MouseLeftButtonUp({ & $capturedShowCategoryScreen $capturedCategory }.GetNewClosure())
+    $capturedBuildRailNav = ${function:Build-RailNav}
+    $capturedExpandedCategoriesForCard = $script:ExpandedCategories
+    $card.Add_MouseLeftButtonUp({
+        $capturedExpandedCategoriesForCard[$capturedCategory] = $true
+        & $capturedBuildRailNav
+    }.GetNewClosure())
 
     [void]$categoryCardHost.Children.Add($card)
 }
 
 # ============================================================================
-# Breadcrumb navigation
+# Left rail is now the only navigation surface -- no breadcrumb buttons to wire.
 # ============================================================================
-$btnBackToHome.Add_Click({ Show-HomeScreen })
-$btnBackToCategory.Add_Click({ Show-CategoryScreen $script:CurrentCategory })
 
 Show-HomeScreen
 
